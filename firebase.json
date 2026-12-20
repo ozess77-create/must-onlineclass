@@ -1,7 +1,15 @@
 {
+  "firestore": {
+    "rules": "firestore.rules"
+  },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", ".firebaserc"],
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "firestore.rules",
+      "**/.*"
+    ],
     "rewrites": [
       {
         "source": "**",
@@ -12,7 +20,10 @@
       {
         "source": "**",
         "headers": [
-          {"key": "Cache-Control", "value": "no-cache"}
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
         ]
       }
     ]
