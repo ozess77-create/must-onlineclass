@@ -488,6 +488,19 @@
       <div class="conflict-note" id="f-conflict"></div>
     </div>
 
+
+    <div class="form-group">
+      <label class="form-label">진행 방식</label>
+      <select id="f-mode" onchange="document.getElementById('f-place-wrap').style.display=this.value==='offline'?'':'none';timeNote()">
+        <option value="online">온라인</option>
+        <option value="offline">대면 (센터)</option>
+      </select>
+      <div id="f-place-wrap" style="display:none;margin-top:8px;">
+        <input type="text" id="f-place" placeholder="장소 (예: 607호)">
+      </div>
+    </div>
+
+
     <div class="form-group">
       <label class="form-label">수업 길이</label>
       <select id="f-minutes" onchange="timeNote()">
@@ -495,17 +508,6 @@
         <option value="90">90분</option><option value="120">120분</option>
       </select>
       <div class="time-note" id="f-time-note"></div>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">진행 방식</label>
-      <select id="f-mode" onchange="document.getElementById('f-place-wrap').style.display=this.value==='offline'?'':'none';timeNote()">
-        <option value="online">온라인 (구글 미트)</option>
-        <option value="offline">대면 (센터)</option>
-      </select>
-      <div id="f-place-wrap" style="display:none;margin-top:8px;">
-        <input type="text" id="f-place" placeholder="장소 (예: 607호)">
-      </div>
     </div>
 
     <div class="form-group" id="f-repeat-wrap">
@@ -613,6 +615,19 @@
 //  데이터
 // ══════════════════════════════════════════
 const INTERVIEW_MEET = 'https://meet.google.com/ujp-mnkh-jrd';
+// 화상 수업 스위치: 룸 화상(1번) 주소. 비워 두면 지금처럼 모든 온라인 수업이 구글 미트로 열립니다.
+// 주소를 넣으면 '수업 들어가기'는 룸 화상으로, 그 아래 '미트로 들어가기'(2번)가 작게 붙습니다.
+const ROOM_CALL_URL = '';
+function usesRoomCall(c) { return !!ROOM_CALL_URL && c.mode!=='offline' && /^[0-9a-f]{32}$/.test(c.callRoom||''); }
+function newCallRoom() { const a=new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function roomCallLink(c) {
+  const t = TEACHERS.find(x=>x.email===currentUser.email);
+  const w = t && (c.teacherIds||[]).includes(t.id) ? 't' : 's';
+  const me = w==='t' ? t : STUDENTS.find(x=>x.email===currentUser.email);
+  const q = new URLSearchParams({ r:c.callRoom, k:c.type==='interview'?'interview':c.type==='makeup'?'makeup':'1on1', d:String(classMinutes(c)), w, n:(me&&me.name)||currentUser.name||'' });
+  const m = getMeetLink(c); if (m && m!=='#') q.set('m', m);
+  return ROOM_CALL_URL + '#' + q;
+}
 
 const DEFAULT_TEACHERS = [];  // Firestore에서 로드
 let TEACHERS = [];
@@ -813,7 +828,7 @@ function canEnterNow(cls) { const m = minutesToStart(cls); return m <= OPEN_BEFO
 function enterBtn(cls, label, forStudent) {
   if (cls.status==='cancelled') return '<span class="wait-chip">취소된 수업</span>';
   if (cls.mode==='offline') return `<span class="wait-chip">대면 수업${cls.place?' · '+esc(cls.place):''}</span>`;
-  if (getMeetLink(cls)==='#') return '<span class="wait-chip">미트 링크 없음 · 선생님께 문의</span>';
+  if (!usesRoomCall(cls) && getMeetLink(cls)==='#') return '<span class="wait-chip">미트 링크 없음 · 선생님께 문의</span>';
   if (forStudent && !canEnterNow(cls)) {
     return minutesToStart(cls) > 0 ? '<span class="wait-chip">시작 10분 전부터 열려요</span>' : '';
   }
@@ -822,7 +837,7 @@ function enterBtn(cls, label, forStudent) {
 function activeClasses(list) { return list.filter(c=>c.status!=='cancelled'); }
 
 function getMeetBtn(cls, label) {
-  const link = getMeetLink(cls);
+  const link = usesRoomCall(cls) ? roomCallLink(cls) : getMeetLink(cls);
   const cls2 = cls.type==='interview' ? 'btn-interview' : 'btn-meet';
   return `<a href="${link}" target="_blank" class="btn ${cls2} btn-sm">${label||'입장'}</a>`;
 }
@@ -832,12 +847,14 @@ function getMeetBtn(cls, label) {
 //  미트 무료 계정: 2명은 24시간, 3명 이상은 1시간에 끝남(구글 도움말)
 // ══════════════════════════════════════════
 function peopleOf(c) { return 1 + (c.teacherIds||[]).length; }
+function meetLimited(c) { return c.mode!=='offline' && c.status!=='cancelled' && !usesRoomCall(c) && peopleOf(c)>=3; }
 function classMinutes(c) { return parseInt(c.minutes,10) || 60; }
 const MEET_WARN_MIN = 50, MEET_LIMIT_MIN = 60;
 // 수업 넣는 창: 인원·길이에 맞춰 한 줄 안내
 function timeNote() {
   const el = document.getElementById('f-time-note'); if (!el) return;
   const mode = document.getElementById('f-mode').value;
+  if (mode!=='offline' && ROOM_CALL_URL) { el.className='time-note'; el.textContent='룸 화상으로 열려요. 안 되면 미트로 들어가면 돼요.'; return; }
   const min = parseInt(document.getElementById('f-minutes').value,10) || 60;
   const n = selectedType==='interview' ? 1 + document.querySelectorAll('#f-teachers-check input:checked').length : 2;
   if (mode==='offline') { el.className='time-note'; el.textContent=''; return; }
@@ -846,6 +863,7 @@ function timeNote() {
   el.className='time-note'; el.textContent=`선생님 포함 ${n}명: 50분에 룸이 마무리 알림을 띄우고, 60분에 미트가 끝나요.`;
 }
 function timeGuideCard() {
+  if (ROOM_CALL_URL) return `<div class="foot">화상 수업은 룸 화상으로 열려요. 안 되면 '미트로 들어가기'를 누르세요. 미트는 3명 이상이면 60분에 끝나요.</div>`;
   return `<div class="foot">1대1은 시간 제한이 없어요. 3명 이상 수업은 60분에 끝나고, 50분에 알려 드려요.</div>`;
 }
 function noticeLine() { return NOTICES.length ? `<div class="notice-line"><b>공지</b><span>${esc(NOTICES[0].text)}</span></div>` : ''; }
@@ -853,7 +871,7 @@ function noticeLine() { return NOTICES.length ? `<div class="notice-line"><b>공
 let myLiveClasses = () => [];
 function checkMeetTime() {
   const bar = document.getElementById('meet-warn');
-  const hit = myLiveClasses().find(c => c.mode!=='offline' && c.status!=='cancelled' && peopleOf(c)>=3 && (() => { const m=-minutesToStart(c); return m>=MEET_WARN_MIN && m<MEET_LIMIT_MIN; })());
+  const hit = myLiveClasses().find(c => meetLimited(c) && (() => { const m=-minutesToStart(c); return m>=MEET_WARN_MIN && m<MEET_LIMIT_MIN; })());
   if (!hit) { if (bar) bar.remove(); return; }
   const left = Math.max(1, Math.ceil(MEET_LIMIT_MIN + minutesToStart(hit)));
   const html = `<b>미트가 ${left}분 뒤 끝나요.</b> 마무리해 주세요.`;
@@ -879,7 +897,9 @@ function bigEnter(c, forStudent) {
   const b = enterBtn(c, JOINED.has(c.id) ? '다시 들어가기' : '수업 들어가기', forStudent);
   const isLink = b.indexOf('<a ')===0;
   const btn = isLink ? b.replace('class="btn ', `onclick="markJoined('${c.id}')" class="btn btn-big `) : b;
-  return btn + (isLink ? `<div class="rejoin">끊기면 다시 누르세요</div>` : '');
+  const m = getMeetLink(c);
+  const meet2 = isLink && usesRoomCall(c) && m!=='#' ? ` <a href="${m}" target="_blank" class="btn-ghost" style="font-size:13px">미트로 들어가기</a>` : '';
+  return btn + (isLink ? `<div class="rejoin">끊기면 다시 누르세요${meet2?' ·'+meet2:''}</div>` : '');
 }
 function whenChip(c) {
   const m = minutesToStart(c);
@@ -894,13 +914,13 @@ function typeName(c) { return c.type==='interview'?'3대1 모의면접':c.type==
 function teacherNames(c) { return (c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(', '); }
 function nextCard(c, forStudent, whoLine) {
   if (!c) return `<div class="next none"><div class="status mute">예정된 수업 없음</div><div class="big">오늘은 수업이 없어요</div></div>`;
-  const big = c.mode!=='offline' && c.status!=='cancelled' && peopleOf(c)>=3;
+  const big = meetLimited(c);
   const end = new Date(new Date(c.datetime).getTime()+MEET_LIMIT_MIN*60000);
   const left = Math.round((end-new Date())/60000);
   return `<div class="next"><div class="next-row"><div>
       ${whenChip(c)}
       <div class="big"><span class="t">${hm(c)}</span>${typeName(c)}</div>
-      <div class="meta">${whoLine} · ${c.mode==='offline'?'대면'+(c.place?' '+esc(c.place):''):'구글 미트'} · ${classMinutes(c)}분</div>
+      <div class="meta">${whoLine} · ${c.mode==='offline'?'대면'+(c.place?' '+esc(c.place):''):usesRoomCall(c)?'룸 화상':'구글 미트'} · ${classMinutes(c)}분</div>
       ${big?`<div class="limit">${pad(end.getHours())}:${pad(end.getMinutes())}에 미트가 끝나요${minutesToStart(c)<=0&&left>0?` (${left}분 남음)`:''}</div>`:''}
     </div><div class="next-act">${bigEnter(c, forStudent)}</div></div></div>`;
 }
@@ -975,9 +995,9 @@ function renderTeacher() {
 // ══════════════════════════════════════════
 function adminChecks() {
   const tmr = activeClasses(CLASSES).filter(c=>c.datetime && c.datetime.startsWith(tomorrow()) && c.mode!=='offline');
-  const noLink = tmr.filter(c=>getMeetLink(c)==='#');
+  const noLink = tmr.filter(c=>!usesRoomCall(c) && getMeetLink(c)==='#');
   const late = activeClasses(CLASSES).filter(c=>!c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
-  const longBig = activeClasses(CLASSES).filter(c=>!isPast(c.datetime) && c.mode!=='offline' && peopleOf(c)>=3 && classMinutes(c)>MEET_WARN_MIN);
+  const longBig = activeClasses(CLASSES).filter(c=>!isPast(c.datetime) && meetLimited(c) && classMinutes(c)>MEET_WARN_MIN);
   const items = [];
   if (noLink.length) items.push(`<div><span class="dot"></span>내일 수업 중 미트 링크 없는 수업 <b>${noLink.length}</b>건 · ${noLink.map(c=>fmtDate(c.datetime)+' '+esc(getTeacher((c.teacherIds||[])[0]).name)).join(', ')}</div>`);
   if (late.length) items.push(`<div><span class="dot"></span>피드백이 3일 넘게 없는 수업 <b>${late.length}</b>건 · ${late.slice(0,4).map(c=>esc(getStudent(c.studentId).name)+'('+teacherNames(c)+')').join(', ')}${late.length>4?' 외':''}</div>`);
@@ -1009,9 +1029,9 @@ function renderAdmin() {
 }
 function adminRow(c, withDate) {
   const st = getStudent(c.studentId);
-  const warn = c.mode!=='offline' && c.status!=='cancelled' && (getMeetLink(c)==='#' ? '미트 링크 없음' : (peopleOf(c)>=3 && classMinutes(c)>MEET_WARN_MIN ? '60분에 끊김 주의' : ''));
+  const warn = c.mode!=='offline' && c.status!=='cancelled' && (!usesRoomCall(c) && getMeetLink(c)==='#' ? '미트 링크 없음' : (meetLimited(c) && classMinutes(c)>MEET_WARN_MIN ? '60분에 끊김 주의' : ''));
   return `<div class="li${c.status==='cancelled'?' off':''}"><div class="d">${withDate?md(c)+' '+hm(c):hm(c)}</div>
-    <div class="n"><b>${esc(st.name||'-')} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${c.mode!=='offline'&&peopleOf(c)>=3?` · ${peopleOf(c)}명 ${classMinutes(c)}분`:''}${warn?` · <span style="color:#B4560E">${warn}</span>`:''}</small></div>
+    <div class="n"><b>${esc(st.name||'-')} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${usesRoomCall(c)?' · 룸 화상':''}${meetLimited(c)?` · ${peopleOf(c)}명 ${classMinutes(c)}분`:''}${warn?` · <span style="color:#B4560E">${warn}</span>`:''}</small></div>
     <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button></div></div>`;
 }
 
@@ -1328,7 +1348,7 @@ function saveClass() {
     });
     if (teacherIds.length === 0) { alert('면접 패널 선생님을 1명 이상 선택하세요.'); return; }
   }
-  if (mode!=='offline' && 1+teacherIds.length>=3 && minutes>50) {
+  if (mode!=='offline' && !ROOM_CALL_URL && 1+teacherIds.length>=3 && minutes>50) {
     if (!confirm(`선생님 포함 ${1+teacherIds.length}명 수업입니다.\n무료 구글 미트는 3명 이상이면 60분에 끊깁니다.\n${minutes}분 수업은 중간에 끊길 수 있어요.\n\n50분 안으로 줄이거나 두 번으로 나눠 넣는 것을 권합니다.\n그래도 저장할까요?`)) return;
   }
 
@@ -1357,8 +1377,8 @@ function saveClass() {
 
   const prev = editingClassId ? CLASSES.find(x=>x.id===editingClassId) : null;
   const list = times.map((t,i) => prev
-    ? {...prev, type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place, minutes}
-    : {id:'c'+Date.now()+(i?'_'+i:''), type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place, minutes, feedback:'', attendance:''});
+    ? {...prev, type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place, minutes, callRoom: prev.callRoom||newCallRoom()}
+    : {id:'c'+Date.now()+(i?'_'+i:''), type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place, minutes, callRoom: newCallRoom(), feedback:'', attendance:''});
 
   list.forEach(classData => {
     if (prev) {
