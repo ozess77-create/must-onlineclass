@@ -1196,9 +1196,12 @@ function copyGuide() {
 }
 
 // ── 바로 들어오기: 데스크·온에서 /#next 또는 /#class=수업ID 로 열면 그 수업을 맨 위에 띄움
+let enterShown = false;
 function showEnterBanner(role) {
+  if (enterShown) return;
   const m = location.hash.match(/^#(?:class=([\w-]+)|next)$/);
   if (!m || !role) return;
+  enterShown = true;
   let mine = activeClasses(CLASSES);
   if (role==='student') { const s=STUDENTS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>s && c.studentId===s.id); }
   else if (role==='teacher') { const t=TEACHERS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>t && (c.teacherIds||[]).includes(t.id)); }
