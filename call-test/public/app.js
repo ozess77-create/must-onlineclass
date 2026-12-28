@@ -14,7 +14,7 @@ const SAMPLE_Q = {
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const isMeet = u => /^https:\/\/meet\.google\.com\/[a-z0-9-]+(\?.*)?$/i.test(u || '');
 
-/* ── 주소: #r=방&k=수업&d=분&w=역할&m=미트 ── */
+/* ── 주소: #r=방&k=수업&d=분&w=역할&m=미트&n=이름 ── */
 const P = new URLSearchParams(location.hash.slice(1));
 const room = /^[0-9a-f]{32}$/.test(P.get('r') || '') ? P.get('r') : null;
 const kind = KIND[P.get('k')] ? P.get('k') : '1on1';
@@ -125,7 +125,7 @@ function ready() {
   show('ready');
   $('rRole').textContent = role === 't' ? (kind === 'interview' ? '면접관으로 들어갑니다' : '선생님으로 들어갑니다') : '학생으로 들어갑니다';
   $('rKind').textContent = `${KIND[kind]} ${mins}분`;
-  $('name').value = store.get('call_name_' + role) || '';
+  $('name').value = (P.get('n') || '').slice(0, 12) || store.get('call_name_' + role) || '';
   const ua = navigator.userAgent;
   if (/KAKAOTALK/i.test(ua)) {   // 카톡 안 브라우저는 카메라가 막히는 기기가 있어 기본 브라우저로 연다
     location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
@@ -292,7 +292,8 @@ function onSay(p, m) {
     question = m.text ? String(m.text).slice(0, 200) : null; p.asked = !!question;
     if (question) myQuestion = null;
     drawQ();
-  } else if (m.t === 'meet') askMeet(p);
+  } else if (m.t === 'mark') { if (m.x >= 0 && m.x <= 1 && m.y >= 0 && m.y <= 1) mark(m.x, m.y, p.info.name, p.info.role); }
+  else if (m.t === 'meet') askMeet(p);
   else if (m.t === 'bye') drop(p);
 }
 
@@ -306,7 +307,34 @@ function fit(v) {   // 세로로 찍은 휴대폰 얼굴이 넓은 칸에서 잘
   const b = v.parentNode?.getBoundingClientRect(); if (!b || !v.videoWidth || v.dataset.scr) return;
   v.classList.toggle('fit', (v.videoWidth / v.videoHeight) / (b.width / b.height) < .62);
 }
-addEventListener('resize', () => document.querySelectorAll('.tile video').forEach(fit));
+function refit() { document.querySelectorAll('.tile video').forEach(fit); document.querySelectorAll('.sheet').forEach(sizeSheet); }
+addEventListener('resize', refit);
+
+/* 함께 보는 화면. 누르면 그 자리에 이름표 붙은 점이 모두에게 잠깐 보인다. */
+let zoomed = false, mine = null;
+const sheetMedia = track => { const v = vid(); v.muted = true; v.dataset.scr = 1; v.srcObject = new MediaStream([track]); play(v); return v; };
+function sizeSheet(s) {
+  const pane = s.parentNode, m = s.firstElementChild, ar = (m.videoWidth || 16) / (m.videoHeight || 9), W = pane.clientWidth, H = pane.clientHeight;
+  const w = zoomed ? Math.max(W, H * ar, 900) : Math.min(W, H * ar);
+  s.style.width = w + 'px'; s.style.height = w / ar + 'px';
+}
+function shareTile(label, track) {
+  const t = div('tile share'), pane = div('pane'), s = div('sheet'), b = document.createElement('button'), m = sheetMedia(track);
+  b.type = 'button'; b.className = 'zoom'; b.textContent = zoomed ? '작게' : '크게';
+  b.onclick = () => { zoomed = !zoomed; document.querySelectorAll('.zoom').forEach(x => x.textContent = zoomed ? '작게' : '크게'); draw(); requestAnimationFrame(() => { pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2; }); };
+  s.append(m); pane.append(s); t.append(pane, div('nm', label), b); $('tiles').append(t);
+  m.addEventListener('resize', () => sizeSheet(s)); m.addEventListener('loadedmetadata', () => sizeSheet(s));
+  s.onclick = e => {
+    const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    mark(x, y, me.name, role); say({ t: 'mark', x, y });
+  };
+  return t;
+}
+function mark(x, y, name, w) {
+  const s = document.querySelector('.big .sheet') || document.querySelector('.sheet'); if (!s) return;
+  const d = div('mark' + (w === 't' ? ' t' : '')), b = document.createElement('b'), i = document.createElement('i'); i.textContent = name; b.append(i); d.append(b); d.style.left = x * 100 + '%'; d.style.top = y * 100 + '%';
+  s.append(d); setTimeout(() => d.remove(), 3000);
+}
 function play(v) { v.play().catch(e => { if (e.name === 'NotAllowedError') needTap = true; }); }
 let needTap = false;
 function makeTile(p) {
@@ -323,23 +351,27 @@ function draw() {
     p.nm.textContent = p.info.name + (p.info.role === 't' ? ' 선생님' : '') + (p.up && !p.st.mic ? ' · 마이크 꺼짐' : '');
     if (p.up && p.st.screen && tr[2]) {
       if (!p.scr) {
-        p.scr = div('tile big'); const v = vid(); v.muted = true; v.dataset.scr = 1; v.className = 'fit'; v.srcObject = new MediaStream([tr[2]]);
-        p.scr.append(v, div('nm', p.info.name + ' 화면')); $('tiles').append(p.scr); play(v);
+        p.scr = shareTile(p.info.name + ' 화면', tr[2]);
       }
     } else if (p.scr) { p.scr.remove(); p.scr = null; }
   }
+  if (local.screen && !mine) mine = shareTile('내가 공유하는 화면', local.screen);
+  if (!local.screen && mine) { mine.remove(); mine = null; }
   // 크게 볼 것: 공유 화면 > (면접관에게는) 학생. 학생에게는 면접관 셋이 고르게 보인다.
   const scr = all.find(p => p.scr), stu = all.find(p => p.info.role === 's');
-  const big = scr?.scr || (all.length > 1 && role === 't' ? stu?.el : null);
+  const big = scr?.scr || mine || (all.length > 1 && role === 't' ? stu?.el : null);
   const order = [];
   if (big) order.push(big);
+  if (mine && mine !== big) order.push(mine);
   for (const p of all) { if (p.scr && p.scr !== big) order.push(p.scr); if (p.el !== big) order.push(p.el); }
   order.forEach((el, i) => { el.style.order = i; el.classList.toggle('big', el === big && order.length > 1); });
-  const kids = [...$('tiles').children]; if (order.some((el, i) => kids[i] !== el)) order.forEach(el => { const vs = el.querySelector('video'); $('tiles').append(el); play(vs); });
+  const kids = [...$('tiles').children]; if (order.some((el, i) => kids[i] !== el)) order.forEach(el => { const vs = el.querySelector('video'); $('tiles').append(el); if (vs) play(vs); });
+  if (!scr && !mine) zoomed = false;
+  $('tiles').classList.toggle('zoomed', zoomed);
   const n = order.length;
-  $('tiles').dataset.l = big && n > 1 ? (n > 3 ? 'big3' : 'big2') : n;
+  $('tiles').dataset.l = big && n > 1 ? 'big' + Math.min(3, n - 1) : n;
   $('wait').hidden = n > 0;
-  requestAnimationFrame(() => document.querySelectorAll('.tile video').forEach(fit));
+  requestAnimationFrame(refit);
 }
 function drawQ() { const q = myQuestion || question; $('qShow').hidden = !q; $('qShow').textContent = q || ''; drawList(); }
 function clock() {
@@ -402,7 +434,7 @@ function drawSelf() {
   document.querySelector('.self').classList.toggle('nocam', !local.cam);
   $('meName').textContent = local.cam ? '나' : '카메라 꺼짐';
 }
-const reattach = () => { for (const p of peers.values()) if (p.tx.length) p.attach(); drawSelf(); sendState(); };
+const reattach = () => { for (const p of peers.values()) if (p.tx.length) p.attach(); drawSelf(); sendState(); draw(); };
 function toggleMic() { local.mic = !local.mic; if (local.audio) local.audio.enabled = local.mic; drawSelf(); sendState(); }
 let camBusy = false;
 async function toggleCam() {
@@ -450,7 +482,7 @@ function drawList() {
     r.append(s, b); return r;
   }));
 }
-const panel = on => { $('panel').hidden = !on; $('bPan').classList.toggle('on', on); requestAnimationFrame(() => document.querySelectorAll('.tile video').forEach(fit)); };
+const panel = on => { $('panel').hidden = !on; $('bPan').classList.toggle('on', on); requestAnimationFrame(refit); };
 
 function callUI() {
   $('cTitle').textContent = KIND[kind];
