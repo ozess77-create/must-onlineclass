@@ -152,8 +152,12 @@ async function join() {
   store.set('call_name_' + role, name); me.name = name;
   try { me.key = sessionStorage.getItem('call_key') || rid(8); sessionStorage.setItem('call_key', me.key); } catch { me.key = rid(8); }
   try {
-    const r = await fetch('/api/config'); cfg = await r.json();
-    if (!cfg.url || !cfg.key) throw 0;
+    for (const u of ['/config.json', '/api/config']) {   // 파일만 올린 시험판은 config.json, 서버가 있으면 api
+      const r = await fetch(u, { cache: 'no-store' }).catch(() => null);
+      if (r?.ok) { cfg = await r.json().catch(() => null); if (cfg?.url && cfg.key) break; }
+    }
+    if (!cfg?.url || !cfg.key) throw 0;
+    cfg.iceServers = cfg.iceServers || [];
   } catch {
     $('readyErr').textContent = '수업방에 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.';
     $('join').disabled = false; $('join').textContent = '수업 들어가기'; return;
