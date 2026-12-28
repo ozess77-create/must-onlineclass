@@ -1,0 +1,14 @@
+const {open,S,ok,phone,links,enter,up,playing,O,fails}=require('./lib');
+(async()=>{const b=await open();const l=await links('makeup');const t=await b.mk(),s=await b.mk(phone);
+await enter(t,l.t,'정예시');await enter(s,l.s,'김가상');ok('연결',await up(t,1)&&await up(s,1));await S(1500);
+await s.reload();await s.waitForFunction(()=>!document.getElementById('join').disabled);await s.click('#join');
+ok('새로고침 뒤 다시',await up(s,1)&&await up(t,1));await S(2500);ok('칸 하나',await t.locator('.tile').count()===1);let f=await playing(t);ok('다시 온 사람 영상',f[0]>3,f);
+await t.evaluate(()=>__call.hub.ws.close());await S(400);f=await playing(t);ok('방 서버만 끊기면 영상은 그대로',f[0]>3,f);await S(500);ok('방 서버 다시 붙음',await t.evaluate(()=>__call.hub.on));
+await t.evaluate(()=>{window.__s0=__call.sess});await t.evaluate(()=>__call.sess.up.pc.close());await t.evaluate(()=>{__call.sess.ok=false;__call.sess.since=Date.now()});let t0=Date.now();
+await t.waitForFunction(()=>__call.sess!==window.__s0&&__call.sess.ok,null,{timeout:15000});ok('한쪽 연결이 끊기면 새로 이음',await up(t,1)&&await up(s,1),Date.now()-t0+'ms');await S(3000);f=await playing(s);ok('상대에게 영상 다시',f[0]>3,f);
+await t.context().route('https://meet.google.com/**',r=>r.fulfill({body:'meet'}));await s.context().route('https://meet.google.com/**',r=>r.fulfill({body:'meet'}));
+const pop=t.context().waitForEvent('page',{timeout:4000}).catch(()=>null);await t.click('#bMeet');await t.click('#dlg .main');ok('선생님 미트 열림',!!await pop);await S(800);
+ok('학생에게 미트 안내',/미트로 옮기자/.test(await s.textContent('#alert')));await s.screenshot({path:'r_meet.png'});await t.screenshot({path:'r_end.png',fullPage:true});
+ok('들어온 시각 두 줄',await t.locator('#eLog div').count()===2,await t.textContent('#eLog'));
+for(const p of [t,s])ok('화면 오류 없음',!p.errs.filter(x=>1).length,[...new Set(p.errs)].slice(0,3));
+console.log('실패',fails());await b.close();})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,11 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const O='http://localhost:8787';const S=ms=>new Promise(r=>setTimeout(r,ms));
+let fail=0;const ok=(n,c,x='')=>{console.log(c?'ok  ':'FAIL',n,typeof x==='string'?x:JSON.stringify(x));if(!c)fail++;};
+exports.O=O;exports.S=S;exports.ok=ok;exports.fails=()=>fail;
+exports.phone={viewport:{width:390,height:780},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile'};
+exports.open=async()=>{const b=await chromium.launch({args:['--no-sandbox','--use-fake-device-for-media-stream=fps=10','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns']});
+ b.mk=async(o={})=>{const c=await b.newContext({viewport:{width:1280,height:800},...o});const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>m.type()==='warning'&&/연결/.test(m.text())&&p.errs.push(m.text()));return p;};return b;};
+exports.links=async(k,d=60)=>{const r=await fetch(O+'/api/links',{method:'POST',body:JSON.stringify({code:'test-code',k,d,days:1,m:'https://meet.google.com/abc-defg-hij'})});return (await r.json()).links;};
+exports.enter=async(p,v,n)=>{await p.goto(O+'/#v='+v);await p.fill('#name',n);await p.waitForFunction(()=>!document.getElementById('join').disabled);await p.click('#join');};
+exports.up=(p,n,t=20000)=>p.waitForFunction(n=>[...__call.peers.values()].filter(x=>x.up&&x.tr.v).length===n,n,{timeout:t}).then(()=>1,()=>0);
+exports.playing=p=>p.evaluate(async()=>{const v=[...document.querySelectorAll('.tile video')];const a=v.map(x=>x.getVideoPlaybackQuality().totalVideoFrames);await new Promise(r=>setTimeout(r,2500));return v.map((x,i)=>x.getVideoPlaybackQuality().totalVideoFrames-a[i]);});

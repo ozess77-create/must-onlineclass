@@ -1,0 +1,15 @@
+{
+  "name": "must-call",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [
+    { "name": "ROOMS", "class_name": "Room" },
+    { "name": "METER", "class_name": "Meter" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Meter"] }],
+  // 한 달에 이만큼 쓰면 새로 들어오는 것을 막고 미트로 안내한다. Cloudflare 무료분은 1,000GB.
+  "vars": { "MONTH_LIMIT_GB": "700" }
+}
