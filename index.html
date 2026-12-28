@@ -359,6 +359,24 @@
     .next .btn-big{min-width:0;}
     .tab-bar{gap:18px;overflow-x:auto;}
   }
+
+  /* v4: 폰 먼저 */
+  .btn-logout{border:0 !important;background:none;min-height:40px;padding:0 4px;font-size:14px;color:#5B6672;}
+  body[data-role=student] .header-right>div,body[data-role=teacher] .header-right>div{display:none;}
+  .li.tap{cursor:pointer;}
+  .li.tap:hover .n b,.li.tap:focus-visible .n b{color:#0067A8;}
+  .li.tap:focus-visible{outline:2px solid #0075BF;outline-offset:2px;}
+  .stack .card{margin-bottom:0;}
+  .grid-main{gap:28px 32px;}
+  .chev{color:#AEB9C4;font-size:22px;line-height:1;margin-left:6px;}
+  @media(max-width:860px){
+    body[data-role=admin] .app-body{padding-bottom:100px;}
+    .head-row .btn-primary{position:fixed;left:16px;right:16px;bottom:16px;width:auto !important;z-index:50;min-height:52px;font-size:16px;box-shadow:0 6px 18px rgba(0,60,100,.25);}
+    .header-right .user-name{font-size:13px;}
+    .li .a{flex-direction:row !important;align-items:center !important;}
+    .card{margin-bottom:20px;padding-top:14px;}
+    .next{padding-bottom:28px;}
+  }
 </style>
 
   <!-- Firebase SDK -->
@@ -713,6 +731,7 @@ function showApp(role) {
   const me = role==='teacher' ? TEACHERS.find(t=>t.email===currentUser.email) : role==='student' ? STUDENTS.find(x=>x.email===currentUser.email) : null;
   document.getElementById('header-name').textContent = (me&&me.name ? me.name : currentUser.name) + (role==='admin'?' · 관리자':role==='teacher'?' 선생님':' 학생');
   document.getElementById('header-email').textContent = currentUser.email;
+  document.body.dataset.role = role;
   const badge = document.getElementById('role-badge');
   if (role==='admin') { badge.textContent='관리자'; badge.className='role-badge role-admin'; }
   else if (role==='teacher') { badge.textContent='선생님'; badge.className='role-badge role-teacher'; }
@@ -949,7 +968,7 @@ function renderStudent() {
         ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:'<small>피드백 작성 전</small>'}</div></div>`).join('')}</div>` : '';
   const side = upcoming.length ? `<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>` : '';
   const docCard = student.essayDoc ? `<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>` : '';
-  return `<div class="page-title">${esc(student.name)} 학생, 안녕하세요</div>
+  return `<div class="page-title">${esc(student.name)} 학생</div>
   <div class="page-sub">${esc(student.school||'')}${student.school?' · ':''}담임 ${esc(teacher.name||'-')}</div>
   ${noticeLine()}
   ${nextCard(next, true, next ? teacherNames(next)+' 선생님' : '')}
@@ -983,7 +1002,7 @@ function renderTeacher() {
     ${upcoming.length?`<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)} ${modeBadge(c)}</b></div></div>`).join('')}</div>`:''}
   </div><div class="stack">
     ${noFeedback.length?`<div class="card"><div class="card-title">피드백 쓸 수업 ${noFeedback.length}</div>
-      ${noFeedback.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)}</b></div><div class="a"><button class="btn btn-primary btn-sm" onclick="openFeedback('${c.id}')">쓰기</button></div></div>`).join('')}</div>`:''}
+      ${noFeedback.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)}</b></div><div class="a"><button class="btn btn-outline btn-sm" onclick="openFeedback('${c.id}')">쓰기</button></div></div>`).join('')}</div>`:''}
     <div class="card"><div class="card-title">내 수업방</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${teacher.meetLink?`<a href="${esc(teacher.meetLink)}" target="_blank" class="btn btn-outline btn-sm">내 미트</a>`:''}<a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-outline btn-sm">면접실 미트</a></div>
       <div class="meta" style="margin-top:10px">1대1·보충은 내 미트, 3대1은 면접실 미트예요.</div></div>
@@ -1032,9 +1051,9 @@ function renderAdmin() {
 function adminRow(c, withDate) {
   const st = getStudent(c.studentId);
   const warn = c.mode!=='offline' && c.status!=='cancelled' && (!usesRoomCall(c) && getMeetLink(c)==='#' ? '미트 링크 없음' : (meetLimited(c) && classMinutes(c)>MEET_WARN_MIN ? '60분에 끊김 주의' : ''));
-  return `<div class="li${c.status==='cancelled'?' off':''}"><div class="d">${withDate?md(c)+' '+hm(c):hm(c)}</div>
+  return `<div class="li tap${c.status==='cancelled'?' off':''}" role="button" tabindex="0" title="고치기" onclick="openClassModal('${c.id}')" onkeydown="if(event.key==='Enter')openClassModal('${c.id}')"><div class="d">${withDate?md(c)+' '+hm(c):hm(c)}</div>
     <div class="n"><b>${esc(st.name||'-')} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${usesRoomCall(c)?' · 룸 화상':''}${meetLimited(c)?` · ${peopleOf(c)}명 ${classMinutes(c)}분`:''}${warn?` · <span style="color:#B4560E">${warn}</span>`:''}</small></div>
-    <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button></div></div>`;
+    <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<span class="chev" aria-hidden="true">›</span></div></div>`;
 }
 
 function adminTab(tab) {
