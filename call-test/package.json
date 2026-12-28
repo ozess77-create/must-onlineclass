@@ -1,0 +1,7 @@
+{
+  "name": "must-room-call-test",
+  "private": true,
+  "description": "머스트 룸 화상수업 시험판 (직원용, 운영 룸과 별개)",
+  "scripts": { "build": "cp node_modules/@supabase/supabase-js/dist/umd/supabase.js public/supabase.js" },
+  "dependencies": { "@supabase/supabase-js": "2.121.0" }
+}

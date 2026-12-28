@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>머스트 룸 화상수업 시험판</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top" id="top">
+  <span class="brand" role="img" aria-label="MUST ROOM 머스트 룸"><img alt="" src="/logo.png"><b>ROOM</b><i>머스트</i><i>룸</i></span>
+  <span class="trial">직원 시험판</span>
+</header>
+
+<main id="home" class="page" hidden>
+  <h1>화상수업 시험</h1>
+  <p class="sub">수업방을 만들고 링크를 보내면, 룸 안에서 바로 얼굴을 보며 수업합니다.</p>
+  <form id="make">
+    <fieldset class="kinds"><legend>수업</legend>
+      <label><input type="radio" name="kind" value="1on1" checked><span>1대1 수업</span></label>
+      <label><input type="radio" name="kind" value="makeup"><span>보충 수업</span></label>
+      <label><input type="radio" name="kind" value="interview"><span>3대1 모의면접</span></label>
+    </fieldset>
+    <label class="field">수업 시간<select id="mins"><option value="30">30분</option><option value="50">50분</option><option value="60" selected>60분</option><option value="90">90분</option></select></label>
+    <label class="field">예비 구글 미트 주소<input id="meet" type="url" inputmode="url" autocomplete="off" placeholder="https://meet.google.com/xxx-xxxx-xxx"><small>연결이 안 될 때 여기로 옮겨 이어서 수업합니다.</small></label>
+    <p class="err" id="makeErr" role="alert"></p>
+    <button class="btn main">수업방 만들기</button>
+  </form>
+  <section id="links" hidden>
+    <h2>수업방을 만들었어요</h2>
+    <div class="row"><div><b>학생 링크</b><small>학생 역할을 할 사람에게 보내세요</small></div><button class="btn line" data-copy="s">복사</button></div>
+    <div class="row"><div><b id="tName">선생님 링크</b><small id="tNote">다른 기기에서 선생님으로 들어올 때 씁니다</small></div><button class="btn line" data-copy="t">복사</button></div>
+    <button class="btn main" id="goTeacher">선생님으로 들어가기</button>
+    <button class="btn text" id="again">다른 수업방 만들기</button>
+  </section>
+</main>
+
+<main id="ready" class="page wide" hidden>
+  <div class="ready">
+    <div class="preview"><video id="pv" autoplay playsinline muted></video><p id="pvMsg">카메라를 켜는 중이에요</p></div>
+    <div class="side">
+      <p class="status" id="rRole"></p>
+      <h1 id="rKind"></h1>
+      <label class="field">이름<input id="name" maxlength="12" autocomplete="off" placeholder="화면에 보일 이름"></label>
+      <div class="field" id="micBox">마이크<div class="meter"><i id="lv"></i></div><small id="lvMsg">말해 보세요. 막대가 움직이면 됩니다.</small></div>
+      <label class="field" id="camPick" hidden>카메라<select id="camSel"></select></label>
+      <label class="field" id="micPick" hidden>마이크 고르기<select id="micSel"></select></label>
+      <p class="err" id="readyErr" role="alert"></p>
+      <button class="btn main" id="join">수업 들어가기</button>
+      <a class="btn text meetLink" target="_blank" rel="noopener" hidden>구글 미트로 들어가기</a>
+    </div>
+  </div>
+</main>
+
+<main id="call" hidden>
+  <div class="bar"><span id="cTitle"></span><span id="cTime"></span></div>
+  <div class="mid">
+    <div class="stage">
+      <div id="tiles"></div>
+      <div class="self"><video id="me" autoplay playsinline muted></video><span id="meName"></span></div>
+      <div id="wait"><b id="waitMsg"></b><small id="waitSub"></small></div>
+      <div id="qShow" hidden></div>
+      <div id="alert" role="alert" hidden><span></span><button type="button"></button></div>
+    </div>
+    <aside id="panel" hidden>
+      <div class="ph"><b>질문과 메모</b><button class="btn text" id="pClose">닫기</button></div>
+      <div id="qs"></div>
+      <form id="qAdd"><input id="qNew" maxlength="200" autocomplete="off" placeholder="질문 더하기" aria-label="질문 더하기"><button class="btn line">넣기</button></form>
+      <label class="memo"><b>내 메모</b><small>내 화면에만 보이고 이 기기에 저장됩니다.</small><textarea id="memo"></textarea></label>
+    </aside>
+  </div>
+  <nav class="ctl">
+    <button id="bMic" type="button"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span>마이크</span></button>
+    <button id="bCam" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 11l6-3.5v9L15 13"/><path class="slash" d="M4 4l16 16"/></svg><span>카메라</span></button>
+    <button id="bScr" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 14V8M9 10.5L12 8l3 2.5M8 21h8"/></svg><span>화면 공유</span></button>
+    <button id="bPan" type="button"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg><span>질문·메모</span></button>
+    <button id="bMeet" type="button"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span>미트로</span></button>
+    <button id="bOut" class="out" type="button"><svg viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/></svg><span>나가기</span></button>
+  </nav>
+</main>
+
+<main id="end" class="page" hidden>
+  <h1 id="eTitle">수업에서 나왔어요</h1>
+  <p class="sub" id="eSub"></p>
+  <button class="btn main" id="rejoin">다시 들어가기</button>
+  <a class="btn text meetLink" target="_blank" rel="noopener" hidden>구글 미트로 들어가기</a>
+  <section id="eMore">
+    <div id="eLogBox"><h2>들어온 시각</h2><div id="eLog"></div></div>
+    <div id="eMemoBox"><h2>내 메모</h2><pre id="eMemo"></pre><button class="btn line" id="copyMemo">메모 복사</button></div>
+    <h2>연결 상태</h2><label class="field">어떤 인터넷으로 했나요?<select id="netKind"><option>와이파이</option><option>휴대폰 LTE·5G</option><option>유선 인터넷</option></select></label><p id="eNet"></p><button class="btn line" id="copyNet">결과 복사</button>
+  </section>
+</main>
+
+<dialog id="dlg"><p></p><div><button class="btn line" value="no">계속 수업하기</button><button class="btn main" value="yes"></button></div></dialog>
+<script src="/supabase.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
