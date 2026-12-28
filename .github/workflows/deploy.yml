@@ -1,0 +1,22 @@
+# main에 합쳐지면 룸 화면(Firebase Hosting)을 자동으로 올린다.
+# 접근 규칙(firestore.rules)은 올리지 않는다 — 규칙은 콘솔에서 사람이 게시.
+# 필요한 것: 저장소 Secrets 의 FIREBASE_SERVICE_ACCOUNT_PROJECT_5BEB7ACD_8B28_40F6_89B
+#   (`npx firebase-tools init hosting:github` 를 한 번 실행하면 자동으로 만들어진다)
+name: 룸 화면 배포
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROJECT_5BEB7ACD_8B28_40F6_89B }}
+          projectId: project-5beb7acd-8b28-40f6-89b
+          channelId: live
