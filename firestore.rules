@@ -1,0 +1,67 @@
+rules_version = '2';
+// MUST 온라인클래스(룸) 데이터 접근 규칙
+// - 관리자: 최고 관리자 이메일 또는 admins 목록(문서 이름 = 소문자 이메일)
+// - 선생님·학생: members 목록(관리자 화면이 자동으로 채움)에 있는 사람만 읽기
+// - 쓰기는 관리자만. 선생님은 자기 수업의 피드백·출결만 고칠 수 있음
+// - 등록되지 않은 계정은 아무것도 읽지 못함
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn() && (
+        myEmail() == 'ozess77@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(myEmail()))
+      );
+    }
+    function member() {
+      return get(/databases/$(database)/documents/members/$(myEmail())).data;
+    }
+    function isMember() {
+      return signedIn() && exists(/databases/$(database)/documents/members/$(myEmail()));
+    }
+    function canRead() {
+      return isAdmin() || isMember();
+    }
+
+    match /admins/{email} {
+      allow read: if canRead();
+      allow write: if isAdmin();
+    }
+    match /members/{email} {
+      allow read: if isAdmin() || (signedIn() && email == myEmail());
+      allow write: if isAdmin();
+    }
+    match /teachers/{id} {
+      allow read: if canRead();
+      allow write: if isAdmin();
+    }
+    match /students/{id} {
+      allow read: if canRead();
+      allow write: if isAdmin();
+    }
+    match /notices/{id} {
+      allow read: if canRead();
+      allow write: if isAdmin();
+    }
+    match /classes/{id} {
+      allow read: if canRead();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isMember() && member().role == 'teacher' &&
+        resource.data.teacherIds.hasAny([member().refId]) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feedback', 'attendance'])
+      );
+    }
+
+    // 그 밖의 모든 경로는 막음
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
