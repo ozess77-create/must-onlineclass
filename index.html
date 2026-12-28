@@ -237,7 +237,7 @@
   .stack{display:flex;flex-direction:column;gap:20px;min-width:0;}
   .li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F4;}
   .li:last-child{border-bottom:0;}
-  .li .d{flex:0 0 110px;color:var(--text2);font-size:14px;}
+  .li .d{flex:0 0 132px;white-space:nowrap;color:var(--text2);font-size:14px;}
   .li .n{flex:1 1 auto;min-width:0;}
   .li .n b{display:block;font-weight:500;font-size:15px;}
   .li .n small{display:block;color:var(--text2);font-size:14px;line-height:1.5;margin-top:2px;}
@@ -260,7 +260,7 @@
     .grid-main{grid-template-columns:1fr;}
     .btn-big{width:100%;}
     .li{gap:10px;}
-    .li .d{flex:0 0 46px;font-size:13px;line-height:1.4;}
+    .li .d{flex:0 0 64px;font-size:13px;line-height:1.4;white-space:normal;}
     .li .n b{font-size:15px;}
     .li .a{flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:4px;}
     .li .a .btn-sm{min-height:38px;padding:0 10px;}
@@ -351,7 +351,9 @@
   #admin-content>.card{border-top:0;padding-top:4px;}
   .foot{border-top:1px solid #E1E6EB;padding-top:16px;margin-top:8px;}
   .btn-ghost{color:#3D4752;text-decoration:underline;text-underline-offset:3px;}
+  .type-btn{white-space:nowrap;}
   @media(max-width:860px){
+    .type-btn{padding:10px 4px;font-size:13px;letter-spacing:-0.3px;}
     .app-body{padding:22px 16px 40px;}
     .next .big{font-size:24px;}
     .next .btn-big{min-width:0;}
@@ -801,6 +803,7 @@ function pad(n) { return String(n).padStart(2,'0'); }
 function getTeacher(id) { return TEACHERS.find(t=>t.id===id)||{name:'(미정)',email:'',meetLink:''}; }
 function getStudent(id) { return STUDENTS.find(s=>s.id===id)||{name:'(미정)',email:'',school:''}; }
 function closeModal(id) { document.getElementById(id).style.display='none'; }
+document.addEventListener('keydown', e => { if (e.key!=='Escape') return; document.querySelectorAll('.modal-overlay').forEach(m=>{ if (m.style.display==='flex') m.style.display='none'; }); });
 function esc(s) { return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function typeBadge(type) {
@@ -862,9 +865,10 @@ function timeNote() {
   if (min > MEET_WARN_MIN) { el.className='time-note warn'; el.textContent=`선생님 포함 ${n}명: 무료 미트는 60분에 끊겨요. 50분 안으로 줄이거나 나눠 넣어 주세요.`; return; }
   el.className='time-note'; el.textContent=`선생님 포함 ${n}명: 50분에 룸이 마무리 알림을 띄우고, 60분에 미트가 끝나요.`;
 }
-function timeGuideCard() {
-  if (ROOM_CALL_URL) return `<div class="foot">화상 수업은 룸 화상으로 열려요. 안 되면 '미트로 들어가기'를 누르세요. 미트는 3명 이상이면 60분에 끝나요.</div>`;
-  return `<div class="foot">1대1은 시간 제한이 없어요. 3명 이상 수업은 60분에 끝나고, 50분에 알려 드려요.</div>`;
+function timeGuideCard(list) {
+  if (ROOM_CALL_URL) return '';
+  const big = (list||[]).some(c=>meetLimited(c) && !isPast(c.datetime));
+  return big ? `<div class="foot">3명 이상 수업은 미트가 60분에 끝나요. 50분에 알려 드려요.</div>` : '';
 }
 function noticeLine() { return NOTICES.length ? `<div class="notice-line"><b>공지</b><span>${esc(NOTICES[0].text)}</span></div>` : ''; }
 // 수업 중 50분이 되면 화면 위에 알림(3명 이상 온라인 수업, 내 수업만)
@@ -943,16 +947,14 @@ function renderStudent() {
         <b>${typeName(c)} ${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}</b>
         <small>${teacherNames(c)}</small>
         ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:'<small>피드백 작성 전</small>'}</div></div>`).join('')}</div>` : '';
-  const side = [
-    upcoming.length ? `<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>` : '',
-    student.essayDoc ? `<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>` : '',
-  ].join('');
+  const side = upcoming.length ? `<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>` : '';
+  const docCard = student.essayDoc ? `<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>` : '';
   return `<div class="page-title">${esc(student.name)} 학생, 안녕하세요</div>
   <div class="page-sub">${esc(student.school||'')}${student.school?' · ':''}담임 ${esc(teacher.name||'-')}</div>
   ${noticeLine()}
   ${nextCard(next, true, next ? teacherNames(next)+' 선생님' : '')}
-  ${pastCard||side ? `<div class="grid-main"><div class="stack">${pastCard||'<div class="card"><div class="card-title">지난 수업과 피드백</div><div class="meta">아직 지난 수업이 없어요.</div></div>'}</div><div class="stack">${side}</div></div>` : ''}
-  ${timeGuideCard()}`;
+  <div class="grid-main"><div class="stack">${side}${pastCard}</div><div class="stack">${docCard}</div></div>
+  ${timeGuideCard(mine)}`;
 }
 
 // ══════════════════════════════════════════
@@ -986,7 +988,7 @@ function renderTeacher() {
       <div style="display:flex;gap:8px;flex-wrap:wrap">${teacher.meetLink?`<a href="${esc(teacher.meetLink)}" target="_blank" class="btn btn-outline btn-sm">내 미트</a>`:''}<a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-outline btn-sm">면접실 미트</a></div>
       <div class="meta" style="margin-top:10px">1대1·보충은 내 미트, 3대1은 면접실 미트예요.</div></div>
   </div></div>
-  ${timeGuideCard()}`;
+  ${timeGuideCard(mine)}`;
   return h;
 }
 
