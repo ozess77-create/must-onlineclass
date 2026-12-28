@@ -51,11 +51,22 @@ service cloud.firestore {
     }
     match /classes/{id} {
       allow read: if canRead();
-      allow create, delete: if isAdmin();
+      // 선생님은 자기가 들어가는 수업을 그때그때 열 수 있음(수업 열기·약속 잡기)
+      allow create: if isAdmin() || (
+        isMember() && member().role == 'teacher' &&
+        request.resource.data.teacherIds is list &&
+        request.resource.data.teacherIds.size() <= 4 &&
+        request.resource.data.teacherIds.hasAny([member().refId]) &&
+        request.resource.data.keys().hasOnly(['id', 'type', 'studentId', 'teacherIds', 'datetime', 'minutes', 'mode', 'place', 'docsLink', 'callRoom', 'feedback', 'attendance', 'status']) &&
+        request.resource.data.get('status', 'open') == 'open' &&
+        exists(/databases/$(database)/documents/students/$(request.resource.data.studentId))
+      );
+      allow delete: if isAdmin();
       allow update: if isAdmin() || (
         isMember() && member().role == 'teacher' &&
         resource.data.teacherIds.hasAny([member().refId]) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feedback', 'attendance'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feedback', 'attendance', 'status']) &&
+        request.resource.data.get('status', 'done') in ['open', 'done']
       );
     }
 
