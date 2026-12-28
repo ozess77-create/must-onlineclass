@@ -237,7 +237,7 @@
   .stack{display:flex;flex-direction:column;gap:20px;min-width:0;}
   .li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F4;}
   .li:last-child{border-bottom:0;}
-  .li .d{flex:0 0 92px;color:var(--text2);font-size:14px;}
+  .li .d{flex:0 0 110px;color:var(--text2);font-size:14px;}
   .li .n{flex:1 1 auto;min-width:0;}
   .li .n b{display:block;font-weight:500;font-size:15px;}
   .li .n small{display:block;color:var(--text2);font-size:14px;line-height:1.5;margin-top:2px;}
@@ -259,14 +259,60 @@
     .page-title{font-size:21px;}
     .grid-main{grid-template-columns:1fr;}
     .btn-big{width:100%;}
-    .li{flex-wrap:wrap;}
-    .li .d{flex:0 0 100%;}
-    .li .a{flex:1 0 100%;justify-content:flex-start;}
+    .li{gap:10px;}
+    .li .d{flex:0 0 46px;font-size:13px;line-height:1.4;}
+    .li .n b{font-size:15px;}
+    .li .a{flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:4px;}
+    .li .a .btn-sm{min-height:38px;padding:0 10px;}
     table,tbody{display:block;}thead{display:none;}
     tr{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:12px 14px;border-bottom:1px solid #EEF1F4;}
     td{display:block;padding:0;border:0 !important;}
     td:nth-child(2){flex:1 0 100%;font-size:15px;}
     td:last-child{flex:1 0 100%;padding-top:6px;}
+  }
+
+  /* ══ 다듬기 v2 ══ */
+  .card,.next.none,.table-wrap{border:0;box-shadow:0 1px 2px rgba(20,25,31,.06),0 1px 8px rgba(20,25,31,.04);}
+  .next{border:0;background:#fff;box-shadow:inset 4px 0 0 #0075BF,0 1px 2px rgba(20,25,31,.06),0 1px 8px rgba(20,25,31,.04);padding:24px 24px 22px 28px;}
+  .next .big{font-size:24px;}
+  .next-row{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;}
+  .next-row>div:first-child{flex:1 1 320px;min-width:0;}
+  .next-act{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+  .next-act .rejoin{margin:0;font-size:13px;text-align:right;max-width:260px;}
+  .badge{background:none !important;padding:0;font-size:13px;font-weight:500;}
+  .badge+.badge{margin-left:6px;}
+  .when{min-height:26px;font-size:13px;}
+  .meet-line{margin:10px 0 0;gap:6px 10px;}
+  .meet-line .limit,.meet-line .free{background:none;padding:0;font-size:14px;}
+  .meet-line .limit::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#E8833A;margin-right:6px;vertical-align:1px;}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E8833A;margin-right:8px;vertical-align:1px;flex:0 0 7px;}
+  .todo{display:flex;flex-direction:column;gap:8px;font-size:15px;}
+  .todo div{line-height:1.6;}
+  .todo b{color:#B4560E;font-weight:700;margin:0 4px;}
+  .strip{display:flex;flex-wrap:wrap;gap:0;background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(20,25,31,.06),0 1px 8px rgba(20,25,31,.04);margin-bottom:20px;}
+  .strip div{flex:1 1 120px;padding:14px 20px;border-left:1px solid #EEF1F4;font-size:14px;color:#5B6672;}
+  .strip div:first-child{border-left:0;}
+  .strip b{display:block;font-size:22px;color:#1F2933;font-weight:700;letter-spacing:-0.3px;}
+  .strip b.warn{color:#B4560E;}
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .head-row .page-sub{margin-bottom:0;}
+  .tab-bar{display:inline-flex;width:auto;max-width:100%;}
+  .day{font-size:14px;font-weight:700;color:#3D4752;margin:18px 0 4px;}
+  .card-title+.day{margin-top:0;}
+  .li.off{opacity:.55;}
+  .foot{margin-top:24px;font-size:13px;color:#8A949E;line-height:1.6;}
+  .notice-line{display:flex;gap:10px;align-items:baseline;padding:12px 16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(20,25,31,.06);margin-bottom:16px;font-size:14px;}
+  .notice-line b{color:#0067A8;font-weight:700;flex:0 0 auto;}
+  .modal-footer .left{margin-right:auto;display:flex;gap:6px;}
+  .btn-text-red{background:none;border:0;color:#B42D33;font:inherit;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer;}
+  @media(max-width:860px){
+    .next{padding:20px 18px 18px 22px;}
+    .next .big{font-size:21px;}
+    .next-act{align-items:stretch;width:100%;}
+    .next-act .rejoin{text-align:left;max-width:none;}
+    .strip div{padding:12px 14px;flex:1 1 33%;}
+    .strip b{font-size:19px;}
+    .head-row .btn{width:100%;}
   }
 </style>
 
@@ -429,7 +475,8 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-class')">취소</button>
+      <div class="left" id="f-edit-acts"></div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-class')">닫기</button>
       <button class="btn btn-primary btn-sm" onclick="saveClass()">저장</button>
     </div>
   </div>
@@ -755,11 +802,9 @@ function timeNote() {
   el.className='time-note'; el.textContent=`선생님 포함 ${n}명: 50분에 룸이 마무리 알림을 띄우고, 60분에 미트가 끝나요.`;
 }
 function timeGuideCard() {
-  return `<div class="card"><div class="card-title">화상 수업 시간 안내</div>
-    <div class="li"><div class="n"><b>1대1 수업</b><small>시간 제한 걱정 없어요.</small></div></div>
-    <div class="li"><div class="n"><b>선생님 포함 3명 이상</b><small>50분에 룸이 마무리 알림을 띄우고, 60분에 미트가 끝나요.</small></div></div>
-    <div class="li"><div class="n"><b>끊겼을 때</b><small>룸에서 '다시 들어가기'를 누르세요.</small></div></div></div>`;
+  return `<div class="foot">화상 수업 시간: 1대1은 제한 걱정이 없어요. 선생님 포함 3명 이상이면 50분에 룸이 알려 주고 60분에 미트가 끝나요. 끊기면 '다시 들어가기'를 누르세요.</div>`;
 }
+function noticeLine() { return NOTICES.length ? `<div class="notice-line"><b>공지</b><span>${esc(NOTICES[0].text)}</span></div>` : ''; }
 // 수업 중 50분이 되면 화면 위에 알림(3명 이상 온라인 수업, 내 수업만)
 let myLiveClasses = () => [];
 function checkMeetTime() {
@@ -782,7 +827,7 @@ function meetLine(c) {
   const left = Math.round((end - new Date())/60000);
   const live = minutesToStart(c) <= 0 && left > 0;
   return `<div class="meet-line">구글 미트 · ${n}명
-    · ${classMinutes(c)}분 ${n>=3 ? `<span class="limit">50분에 알림 · ${pad(end.getHours())}:${pad(end.getMinutes())}에 미트 끝남${live?' · '+left+'분 남음':''}</span>` : '<span class="free">시간 제한 걱정 없음</span>'}</div>`;
+    · ${classMinutes(c)}분 ${n>=3 ? `<span class="limit">${pad(end.getHours())}:${pad(end.getMinutes())}에 미트가 끝나요${live?' ('+left+'분 남음)':''}</span>` : ''}</div>`;
 }
 const JOINED = new Set(JSON.parse(sessionStorage.getItem('room_joined')||'[]'));
 function markJoined(id) { JOINED.add(id); sessionStorage.setItem('room_joined', JSON.stringify([...JOINED])); setTimeout(()=>renderPage(currentViewRole),300); }
@@ -790,24 +835,27 @@ function bigEnter(c, forStudent) {
   const b = enterBtn(c, JOINED.has(c.id) ? '다시 들어가기' : '수업 들어가기', forStudent);
   const isLink = b.indexOf('<a ')===0;
   const btn = isLink ? b.replace('class="btn ', `onclick="markJoined('${c.id}')" class="btn btn-big `) : b;
-  return btn + (isLink ? `<div class="rejoin">화면이 끊기면 이 단추를 다시 누르세요. 그래도 안 되면 ${forStudent?'담당 선생님께 연락하세요':'학생에게 문자로 알려 주세요'}.</div>` : '');
+  return btn + (isLink ? `<div class="rejoin">끊기면 다시 누르세요. 안 되면 ${forStudent?'담당 선생님께 연락하세요':'학생에게 문자로 알려 주세요'}.</div>` : '');
 }
 function whenChip(c) {
   const m = minutesToStart(c);
   if (c.status==='cancelled') return '<span class="when later">취소</span>';
   if (m <= 0 && m > -60) return '<span class="when">지금 수업 중</span>';
   if (m > 0 && m <= 60) return `<span class="when">${Math.ceil(m)}분 뒤</span>`;
-  return `<span class="when later">${isToday(c.datetime)?'오늘 '+fmtDate(c.datetime).split(' ')[1]:fmtFull(c.datetime)}</span>`;
+  return `<span class="when later">${isToday(c.datetime)?'오늘 '+hm(c):fmtFull(c.datetime)}</span>`;
 }
+function hm(c) { return (c.datetime||'').slice(11,16); }
+function md(c) { const d=new Date(c.datetime); return `${d.getMonth()+1}.${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; }
 function typeName(c) { return c.type==='interview'?'3대1 모의면접':c.type==='makeup'?'보충 수업':'1대1 수업'; }
 function teacherNames(c) { return (c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(', '); }
 function nextCard(c, forStudent, whoLine) {
   if (!c) return `<div class="next none"><div class="big" style="margin-top:0">오늘은 수업이 없어요</div><div class="meta">예정된 수업이 생기면 여기에 보여요.</div></div>`;
-  return `<div class="next">${isToday(c.datetime)?'':'<div class="meta" style="margin-bottom:8px">오늘은 수업이 없어요. 다음 수업이에요.</div>'}${whenChip(c)} ${typeBadge(c.type)}
-    <div class="big">${typeName(c)}</div>
-    <div class="meta">${fmtFull(c.datetime)} · ${whoLine}</div>
-    ${meetLine(c)}
-    ${bigEnter(c, forStudent)}
+  return `<div class="next">${isToday(c.datetime)?'':'<div class="meta" style="margin-bottom:8px">오늘은 수업이 없어요. 다음 수업이에요.</div>'}${whenChip(c)}
+    <div class="next-row"><div>
+      <div class="big">${typeName(c)}</div>
+      <div class="meta">${fmtFull(c.datetime)} · ${whoLine}</div>
+      ${meetLine(c)}
+    </div><div class="next-act">${bigEnter(c, forStudent)}</div></div>
   </div>`;
 }
 function soonest(list) { return activeClasses(list).filter(x=>minutesToStart(x) > -OPEN_AFTER_MIN).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))[0]; }
@@ -824,26 +872,21 @@ function renderStudent() {
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
   const upcoming = mine.filter(c=>c!==next && !isPast(c.datetime));
   const past = mine.filter(c=>isPast(c.datetime) && c!==next).reverse();
-
-  let h = `<div class="page-title">${esc(student.name)} 학생, 안녕하세요</div>
-  <div class="page-sub">${esc(student.school||'')}${student.school?' · ':''}담임 ${esc(teacher.name||'-')}</div>
-  <div class="grid-main"><div class="stack">
-    ${nextCard(next, true, next ? (next.type==='interview'?'면접관 '+teacherNames(next):'담당 '+teacherNames(next)) : '')}
-    <div class="card"><div class="card-title">지난 수업과 피드백<span class="count">${past.length}</span></div>
-      ${past.length ? past.slice(0,8).map(c=>`<div class="li" style="align-items:flex-start"><div class="d">${fmtFull(c.datetime)}</div><div class="n">
+  const pastCard = past.length ? `<div class="card"><div class="card-title">지난 수업과 피드백</div>
+      ${past.slice(0,8).map(c=>`<div class="li" style="align-items:flex-start"><div class="d">${md(c)} ${hm(c)}</div><div class="n">
         <b>${typeName(c)} ${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}</b>
         <small>${teacherNames(c)}</small>
-        ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:'<small>피드백 작성 전</small>'}</div></div>`).join('') : '<div class="meta">아직 지난 수업이 없어요.</div>'}
-    </div>
-  </div><div class="stack">
-    ${student.essayDoc?`<div class="card"><div class="card-title">자소서 문서</div><div class="meta" style="margin-bottom:12px">선생님과 함께 고치는 구글 문서예요.</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>`:''}
-    <div class="card"><div class="card-title">다가오는 수업<span class="count">${upcoming.length}</span></div>
-      ${upcoming.length ? upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${fmtFull(c.datetime)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('') : '<div class="meta">예정된 수업이 없어요.</div>'}
-    </div>
-    ${timeGuideCard()}
-    ${NOTICES.length?`<div class="card"><div class="card-title">공지</div>${NOTICES.slice(0,5).map(n=>`<div class="li"><div class="n"><b>${esc(n.text)}</b><small>${esc(n.date)}</small></div></div>`).join('')}</div>`:''}
-  </div></div>`;
-  return h;
+        ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:'<small>피드백 작성 전</small>'}</div></div>`).join('')}</div>` : '';
+  const side = [
+    upcoming.length ? `<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>` : '',
+    student.essayDoc ? `<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>` : '',
+  ].join('');
+  return `<div class="page-title">${esc(student.name)} 학생, 안녕하세요</div>
+  <div class="page-sub">${esc(student.school||'')}${student.school?' · ':''}담임 ${esc(teacher.name||'-')}</div>
+  ${noticeLine()}
+  ${nextCard(next, true, next ? (next.type==='interview'?'면접관 '+teacherNames(next):'담당 '+teacherNames(next)) : '')}
+  ${pastCard||side ? `<div class="grid-main"><div class="stack">${pastCard||'<div class="card"><div class="card-title">지난 수업과 피드백</div><div class="meta">아직 지난 수업이 없어요.</div></div>'}</div><div class="stack">${side}</div></div>` : ''}
+  ${timeGuideCard()}`;
 }
 
 // ══════════════════════════════════════════
@@ -858,45 +901,61 @@ function renderTeacher() {
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
   const upcoming = mine.filter(c=>!isPast(c.datetime) && !isToday(c.datetime)).slice(0,6);
   const noFeedback = activeClasses(mine).filter(c=>isPast(c.datetime) && !isToday(c.datetime) && !c.feedback);
-  const row = c => { const st=getStudent(c.studentId); return `<div class="li"><div class="d">${fmtDate(c.datetime).split(' ')[1]}</div>
-    <div class="n"><b>${esc(st.name)} · ${typeName(c)} ${modeBadge(c)}</b><small>${esc(st.school||'')}${c.type==='interview'?' · 면접관 '+teacherNames(c):''}
-      ${st.essayDoc?` · <a href="${esc(st.essayDoc)}" target="_blank" style="color:#0067A8">자소서</a>`:''}</small></div>
-    <div class="a"><button class="btn btn-outline btn-sm" onclick="openFeedback('${c.id}')">${c.feedback?'피드백 고치기':'피드백'}</button>${enterBtn(c,'들어가기',false)}</div></div>`; };
-
+  const row = c => { const st=getStudent(c.studentId); return `<div class="li${c.status==='cancelled'?' off':''}"><div class="d">${hm(c)}</div>
+    <div class="n"><b>${esc(st.name)} · ${typeName(c)} ${modeBadge(c)}</b><small>${esc(st.school||'')}${c.type==='interview'?' · 면접관 '+teacherNames(c):''}${st.essayDoc?` · <a href="${esc(st.essayDoc)}" target="_blank" style="color:#0067A8">자소서</a>`:''}</small></div>
+    <div class="a"><button class="btn-ghost" onclick="openFeedback('${c.id}')">${c.feedback?'피드백 고치기':'피드백'}</button>${enterBtn(c,'들어가기',false)}</div></div>`; };
   let h = `<div class="page-title">${esc(teacher.name)} 선생님</div>
   <div class="page-sub">오늘 수업 ${activeClasses(todayList).length}건${noFeedback.length?` · 피드백 밀림 ${noFeedback.length}건`:''}</div>`;
-  if (!teacher.meetLink) h += `<div class="check-box"><b>내 미트 링크가 없습니다</b>1대1·보충 수업에 학생이 들어올 수 없어요. 관리자에게 등록을 부탁해 주세요.</div>`;
+  if (!teacher.meetLink) h += `<div class="notice-line"><span class="dot"></span><span><b style="color:#B4560E">내 미트 링크가 없습니다.</b> 1대1·보충 수업에 학생이 들어올 수 없어요. 관리자에게 등록을 부탁해 주세요.</span></div>`;
+  h += noticeLine();
+  h += nextCard(next, false, next ? esc(getStudent(next.studentId).name)+(next.type==='interview'?' · 면접관 '+teacherNames(next):'') : '');
   h += `<div class="grid-main"><div class="stack">
-    ${nextCard(next, false, next ? esc(getStudent(next.studentId).name)+(next.type==='interview'?' · 면접관 '+teacherNames(next):'') : '')}
-    <div class="card"><div class="card-title">오늘 수업<span class="count">${todayList.length}</span></div>
+    <div class="card"><div class="card-title">오늘 수업</div>
       ${todayList.length ? todayList.map(row).join('') : '<div class="meta">오늘은 수업이 없어요.</div>'}</div>
+    ${upcoming.length?`<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)} ${modeBadge(c)}</b></div></div>`).join('')}</div>`:''}
   </div><div class="stack">
-    ${noFeedback.length?`<div class="card"><div class="card-title">피드백 쓸 수업<span class="count">${noFeedback.length}</span></div>
-      ${noFeedback.slice(0,6).map(c=>`<div class="li"><div class="d">${fmtFull(c.datetime)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)}</b></div><div class="a"><button class="btn btn-primary btn-sm" onclick="openFeedback('${c.id}')">쓰기</button></div></div>`).join('')}</div>`:''}
-    <div class="card"><div class="card-title">다가오는 수업</div>
-      ${upcoming.length ? upcoming.map(c=>`<div class="li"><div class="d">${fmtFull(c.datetime)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)} ${modeBadge(c)}</b></div></div>`).join('') : '<div class="meta">예정된 수업이 없어요.</div>'}</div>
+    ${noFeedback.length?`<div class="card"><div class="card-title"><span class="dot"></span>피드백 쓸 수업 ${noFeedback.length}건</div>
+      ${noFeedback.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)}</b></div><div class="a"><button class="btn btn-primary btn-sm" onclick="openFeedback('${c.id}')">쓰기</button></div></div>`).join('')}</div>`:''}
     <div class="card"><div class="card-title">내 수업방</div>
-      <div class="meta" style="margin-bottom:10px">1대1·보충은 내 미트, 3대1은 면접실 미트로 열려요.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px">${teacher.meetLink?`<a href="${esc(teacher.meetLink)}" target="_blank" class="btn btn-outline btn-sm">내 미트</a>`:''}<a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-outline btn-sm">면접실 미트</a></div></div>
-    ${timeGuideCard()}
-  </div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${teacher.meetLink?`<a href="${esc(teacher.meetLink)}" target="_blank" class="btn btn-outline btn-sm">내 미트</a>`:''}<a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-outline btn-sm">면접실 미트</a></div>
+      <div class="meta" style="margin-top:10px">1대1·보충은 내 미트, 3대1은 면접실 미트로 열려요.</div></div>
+  </div></div>
+  ${timeGuideCard()}`;
   return h;
 }
 
 // ══════════════════════════════════════════
 //  관리자 화면
 // ══════════════════════════════════════════
+function adminChecks() {
+  const tmr = activeClasses(CLASSES).filter(c=>c.datetime && c.datetime.startsWith(tomorrow()) && c.mode!=='offline');
+  const noLink = tmr.filter(c=>getMeetLink(c)==='#');
+  const late = activeClasses(CLASSES).filter(c=>!c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
+  const longBig = activeClasses(CLASSES).filter(c=>!isPast(c.datetime) && c.mode!=='offline' && peopleOf(c)>=3 && classMinutes(c)>MEET_WARN_MIN);
+  const items = [];
+  if (noLink.length) items.push(`<div><span class="dot"></span>내일 수업 중 미트 링크 없는 수업 <b>${noLink.length}</b>건 · ${noLink.map(c=>fmtDate(c.datetime)+' '+esc(getTeacher((c.teacherIds||[])[0]).name)).join(', ')}</div>`);
+  if (late.length) items.push(`<div><span class="dot"></span>피드백이 3일 넘게 없는 수업 <b>${late.length}</b>건 · ${late.slice(0,4).map(c=>esc(getStudent(c.studentId).name)+'('+teacherNames(c)+')').join(', ')}${late.length>4?' 외':''}</div>`);
+  if (longBig.length) items.push(`<div><span class="dot"></span>3명 이상인데 50분을 넘는 수업 <b>${longBig.length}</b>건 · 60분에 미트가 끊겨요</div>`);
+  return {items, noLink, late};
+}
 function renderAdmin() {
   const todayList = CLASSES.filter(c=>isToday(c.datetime)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
   const act = activeClasses(todayList);
   const big = act.filter(c=>c.mode!=='offline' && peopleOf(c)>=3).length;
+  const chk = adminChecks();
+  const d = new Date();
   return `
-  <div class="page-title">오늘의 룸</div>
-  <div class="page-sub">수업 ${act.length}건 · 학생 ${STUDENTS.length}명 · 선생님 ${TEACHERS.length}명${big?` · 3명 이상 수업 ${big}건(60분에 미트 끝남)`:''}</div>
-  <div class="card section-gap"><div class="card-title">오늘 수업<span class="count">${todayList.length}</span></div>
-    ${todayList.length ? todayList.map(c=>{ const st=getStudent(c.studentId); return `<div class="li"><div class="d">${fmtDate(c.datetime).split(' ')[1]}</div>
-      <div class="n"><b>${esc(st.name)} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${c.mode!=='offline'&&c.status!=='cancelled'?(peopleOf(c)>=3?` · <span style="color:#9A4A00">${peopleOf(c)}명 · ${classMinutes(c)}분${classMinutes(c)>MEET_WARN_MIN?' · 60분에 끊김 주의':''}</span>`:''):''}${c.mode!=='offline'&&getMeetLink(c)==='#'?' · <span style="color:#B42D33">미트 링크 없음</span>':''}</small></div>
-      <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button></div></div>`; }).join('') : '<div class="meta">오늘은 수업이 없어요.</div>'}
+  <div class="head-row"><div><div class="page-title">오늘의 룸</div>
+    <div class="page-sub">${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일</div></div>
+    <button class="btn btn-primary" onclick="openClassModal()">+ 수업 넣기</button></div>
+  <div class="strip">
+    <div><b>${act.length}</b>오늘 수업</div>
+    <div><b>${big}</b>3명 이상</div>
+    <div><b class="${chk.items.length?'warn':''}">${chk.items.length}</b>확인할 것</div>
+  </div>
+  ${chk.items.length?`<div class="card section-gap"><div class="card-title">확인할 것</div><div class="todo">${chk.items.join('')}</div></div>`:''}
+  <div class="card section-gap"><div class="card-title">오늘 수업</div>
+    ${todayList.length ? todayList.map(c=>adminRow(c)).join('') : '<div class="meta">오늘은 수업이 없어요.</div>'}
   </div>
   <div class="tab-bar">
     <button class="tab active" id="tab-schedule" onclick="adminTab('schedule')">전체 수업</button>
@@ -906,6 +965,13 @@ function renderAdmin() {
     <button class="tab" id="tab-admins" onclick="adminTab('admins')">관리자</button>
   </div>
   <div id="admin-content"></div>`;
+}
+function adminRow(c, withDate) {
+  const st = getStudent(c.studentId);
+  const warn = c.mode!=='offline' && c.status!=='cancelled' && (getMeetLink(c)==='#' ? '미트 링크 없음' : (peopleOf(c)>=3 && classMinutes(c)>MEET_WARN_MIN ? '60분에 끊김 주의' : ''));
+  return `<div class="li${c.status==='cancelled'?' off':''}"><div class="d">${withDate?md(c)+' '+hm(c):hm(c)}</div>
+    <div class="n"><b>${esc(st.name||'-')} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${c.mode!=='offline'&&peopleOf(c)>=3?` · ${peopleOf(c)}명 ${classMinutes(c)}분`:''}${warn?` · <span style="color:#B4560E">${warn}</span>`:''}</small></div>
+    <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button></div></div>`;
 }
 
 function adminTab(tab) {
@@ -921,45 +987,13 @@ function adminTab(tab) {
 }
 
 function renderAdminSchedule() {
-  const sorted = [...CLASSES].sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
-  // 하루 전 점검: 내일 온라인 수업 중 미트 링크가 없는 것
-  const tmr = activeClasses(CLASSES).filter(c=>c.datetime && c.datetime.startsWith(tomorrow()) && c.mode!=='offline');
-  const noLink = tmr.filter(c=>getMeetLink(c)==='#');
-  // 피드백이 3일 넘게 없는 지난 수업
-  const late = activeClasses(CLASSES).filter(c=>!c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
-  let h = '';
-  if (noLink.length || late.length || tmr.length) {
-    h += `<div class="check-box"><b>점검</b>
-      내일 온라인 수업 ${tmr.length}건${noLink.length?` · <span style="color:var(--red)">미트 링크 없는 수업 ${noLink.length}건: ${noLink.map(c=>fmtDate(c.datetime)+' '+esc(getTeacher((c.teacherIds||[])[0]).name)).join(', ')}</span>`:' · 링크 모두 있음'}
-      ${late.length?`<br><span style="color:var(--red)">피드백이 3일 넘게 없는 수업 ${late.length}건</span>: ${late.slice(0,6).map(c=>fmtDate(c.datetime)+' '+esc(getStudent(c.studentId).name)+'('+(c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(',')+')').join(', ')}${late.length>6?' 외':''}`:''}
-    </div>`;
-  }
-  h += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-    <span style="font-size:13px;color:var(--text2);">전체 ${sorted.length}건</span>
-    <button class="btn btn-primary btn-sm" onclick="openClassModal()">+ 수업 등록</button>
-  </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>유형</th><th>일시</th><th>학생</th><th>선생님</th><th>자소서</th><th>출석</th><th></th></tr></thead>
-    <tbody>`;
-  sorted.forEach(c => {
-    const s = getStudent(c.studentId);
-    const teacherNames = (c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(', ');
-    h += `<tr>
-      <td>${typeBadge(c.type)} ${modeBadge(c)}</td>
-      <td style="white-space:nowrap;font-weight:500;">${fmtFull(c.datetime)}</td>
-      <td>${s.name||'-'}</td>
-      <td style="font-size:12px;color:var(--text2);">${teacherNames}</td>
-      <td>${c.docsLink?`<a href="${esc(c.docsLink)}" target="_blank" class="badge badge-blue">열기</a>`:'<span class="badge badge-gray">없음</span>'}</td>
-      <td><span class="badge ${c.attendance==='출석'?'badge-green':c.attendance?'badge-red':'badge-gray'}">${c.attendance||'-'}</span></td>
-      <td style="display:flex;gap:4px;flex-wrap:nowrap;">
-        <button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button>
-        ${c.status==='cancelled' ? '' : `<button class="btn btn-outline btn-sm" onclick="cancelClass('${c.id}')">취소</button>`}
-        <button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-light);" onclick="deleteClass('${c.id}')">삭제</button>
-      </td>
-    </tr>`;
-  });
-  h += `</tbody></table></div>`;
-  return h;
+  const up = [...CLASSES].filter(c=>!isPast(c.datetime) && !isToday(c.datetime)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+  const past = [...CLASSES].filter(c=>isPast(c.datetime) && !isToday(c.datetime)).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
+  const group = list => { let last='', h=''; list.forEach(c=>{ const day=c.datetime.slice(0,10); if(day!==last){ last=day; h+=`<div class="day">${day===tomorrow()?'내일 · ':''}${md(c)}</div>`; } h+=adminRow(c); }); return h; };
+  return `<div class="card">
+    <div class="card-title">앞으로 잡힌 수업</div>${up.length?group(up):'<div class="meta">오늘 뒤로 잡힌 수업이 없어요.</div>'}
+    ${past.length?`<details style="margin-top:16px"><summary style="cursor:pointer;color:#0067A8;font-size:14px;min-height:40px;display:flex;align-items:center">지난 수업 ${past.length}건 보기</summary>${group(past)}</details>`:''}
+  </div>`;
 }
 
 function renderAdminStudents() {
@@ -1183,7 +1217,7 @@ function selectType(type) {
 
 function openClassModal(classId) {
   editingClassId = classId || null;
-  document.getElementById('modal-class-title').textContent = classId ? '수업 수정' : '수업 등록';
+  document.getElementById('modal-class-title').textContent = classId ? '수업 고치기' : '수업 넣기';
 
   const fStudent = document.getElementById('f-student');
   fStudent.innerHTML = STUDENTS.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.school)})</option>`).join('');
@@ -1223,6 +1257,8 @@ function openClassModal(classId) {
   document.getElementById('f-repeat-wrap').style.display = classId ? 'none' : '';
   document.getElementById('f-conflict').textContent = '';
   document.getElementById('f-teachers-check').onchange = timeNote;
+  const ec = classId && CLASSES.find(x=>x.id===classId);
+  document.getElementById('f-edit-acts').innerHTML = ec ? `${ec.status==='cancelled'?'':`<button class="btn-text-red" onclick="closeModal('modal-class');cancelClass('${ec.id}')">수업 취소</button>`}<button class="btn-text-red" onclick="closeModal('modal-class');deleteClass('${ec.id}')">삭제</button>` : '';
   timeNote();
   document.getElementById('modal-class').style.display = 'flex';
 }
