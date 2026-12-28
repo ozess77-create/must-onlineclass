@@ -152,6 +152,14 @@
   .type-btn{flex:1;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;font-family:'Noto Sans KR',sans-serif;text-align:center;transition:all 0.15s;color:var(--text2);}
   .type-btn.active-1on1{border-color:var(--accent);background:var(--accent-light);color:var(--accent);}
   .type-btn.active-interview{border-color:var(--teal);background:var(--teal-light);color:var(--teal);}
+  .type-btn.active-makeup{border-color:var(--amber);background:var(--amber-light);color:var(--amber);}
+  .check-box{background:var(--amber-light);border:1px solid #FDE68A;border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.7;}
+  .check-box b{display:block;font-size:14px;margin-bottom:4px;}
+  .enter-banner{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:16px 20px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .enter-banner .eb-title{font-size:15px;font-weight:700;margin-bottom:2px;}
+  .wait-chip{display:inline-block;font-size:12px;color:var(--text2);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap;}
+  .conflict-note{font-size:12px;line-height:1.6;color:var(--red);margin-top:6px;}
+  .class-card.cancelled{opacity:.6;}
 
   @media(max-width:640px){
     .grid2,.grid3,.grid4{grid-template-columns:1fr;}
@@ -262,6 +270,7 @@
       <div class="type-toggle">
         <button class="type-btn active-1on1" id="type-btn-1on1" onclick="selectType('1on1')">1대1 수업</button>
         <button class="type-btn" id="type-btn-interview" onclick="selectType('interview')">3대1 모의면접</button>
+        <button class="type-btn" id="type-btn-makeup" onclick="selectType('makeup')">보충 수업</button>
       </div>
     </div>
 
@@ -283,6 +292,22 @@
     <div class="form-group">
       <label class="form-label">수업 일시</label>
       <input type="datetime-local" id="f-datetime">
+      <div class="conflict-note" id="f-conflict"></div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">진행 방식</label>
+      <select id="f-mode" onchange="document.getElementById('f-place-wrap').style.display=this.value==='offline'?'':'none'">
+        <option value="online">온라인 (구글 미트)</option>
+        <option value="offline">대면 (센터)</option>
+      </select>
+      <div id="f-place-wrap" style="display:none;margin-top:8px;">
+        <input type="text" id="f-place" placeholder="장소 (예: 607호)">
+      </div>
+    </div>
+
+    <div class="form-group" id="f-repeat-wrap">
+      <label class="checkbox-item"><input type="checkbox" id="f-repeat"> 같은 요일·시각으로 4주 동안 매주 넣기</label>
     </div>
 
     <div class="form-group">
@@ -293,6 +318,19 @@
     <div class="modal-footer">
       <button class="btn btn-outline btn-sm" onclick="closeModal('modal-class')">취소</button>
       <button class="btn btn-primary btn-sm" onclick="saveClass()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 모달: 학생 안내 문구 ══ -->
+<div class="modal-overlay" id="modal-guide" style="display:none">
+  <div class="modal">
+    <div class="modal-title">학생·학부모 안내 문구</div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:10px;">복사해서 문자나 카톡으로 보내 주세요. 자동으로 보내지 않습니다.</p>
+    <textarea id="guide-text" rows="6"></textarea>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-guide')">닫기</button>
+      <button class="btn btn-primary btn-sm" onclick="copyGuide()">복사</button>
     </div>
   </div>
 </div>
@@ -467,12 +505,15 @@ function showApp(role) {
     switchBtn.style.display = 'none';
   }
   renderPage(role);
+  showEnterBanner(role);
 }
 
 // ══════════════════════════════════════════
 //  유틸
 // ══════════════════════════════════════════
-function today() { return new Date().toISOString().split('T')[0]; }
+function ymd(d) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function today() { return ymd(new Date()); }
+function tomorrow() { const d=new Date(); d.setDate(d.getDate()+1); return ymd(d); }
 function isToday(dt) { return dt && dt.startsWith(today()); }
 function isPast(dt) { return dt && new Date(dt) < new Date(); }
 function fmtDate(dt) {
@@ -493,9 +534,13 @@ function closeModal(id) { document.getElementById(id).style.display='none'; }
 function esc(s) { return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function typeBadge(type) {
-  return type==='interview'
-    ? '<span class="badge badge-teal">3대1 면접</span>'
-    : '<span class="badge badge-blue">1대1 수업</span>';
+  if (type==='interview') return '<span class="badge badge-teal">3대1 면접</span>';
+  if (type==='makeup') return '<span class="badge badge-amber">보충 수업</span>';
+  return '<span class="badge badge-blue">1대1 수업</span>';
+}
+function modeBadge(c) {
+  if (c.status==='cancelled') return '<span class="badge badge-red">취소됨</span>';
+  return c.mode==='offline' ? `<span class="badge badge-gray">대면${c.place?' · '+esc(c.place):''}</span>` : '';
 }
 
 function getMeetLink(cls) {
@@ -504,6 +549,22 @@ function getMeetLink(cls) {
   const t = getTeacher(cls.teacherIds[0]);
   return t.meetLink || '#';
 }
+
+// ── 수업 들어가기 단추 ──
+// 학생: 시작 10분 전부터 2시간 뒤까지만 열림. 대면·취소 수업은 단추 대신 안내.
+const OPEN_BEFORE_MIN = 10, OPEN_AFTER_MIN = 120;
+function minutesToStart(cls) { return (new Date(cls.datetime) - new Date()) / 60000; }
+function canEnterNow(cls) { const m = minutesToStart(cls); return m <= OPEN_BEFORE_MIN && m >= -OPEN_AFTER_MIN; }
+function enterBtn(cls, label, forStudent) {
+  if (cls.status==='cancelled') return '<span class="wait-chip">취소된 수업</span>';
+  if (cls.mode==='offline') return `<span class="wait-chip">대면 수업${cls.place?' · '+esc(cls.place):''}</span>`;
+  if (getMeetLink(cls)==='#') return '<span class="wait-chip">미트 링크 없음 · 선생님께 문의</span>';
+  if (forStudent && !canEnterNow(cls)) {
+    return minutesToStart(cls) > 0 ? '<span class="wait-chip">시작 10분 전부터 열려요</span>' : '';
+  }
+  return getMeetBtn(cls, label);
+}
+function activeClasses(list) { return list.filter(c=>c.status!=='cancelled'); }
 
 function getMeetBtn(cls, label) {
   const link = getMeetLink(cls);
@@ -523,6 +584,7 @@ function renderStudent() {
   const todayClasses = myClasses.filter(c=>isToday(c.datetime));
   const upcoming = myClasses.filter(c=>!isPast(c.datetime)&&!isToday(c.datetime));
   const past = myClasses.filter(c=>isPast(c.datetime)&&!isToday(c.datetime)).reverse();
+  const nextOne = activeClasses(upcoming)[0];
 
   let h = `<div class="page-title">안녕하세요, ${esc(student.name)} 학생!</div>
   <div class="page-sub">목표: ${esc(student.school)} · 담당: ${esc(teacher.name||'-')}</div>`;
@@ -550,9 +612,14 @@ function renderStudent() {
           <h3>오늘 ${typeLabel} ${fmtDate(c.datetime)}</h3>
           <p>${isInterview ? '면접관: '+panelNames : '담당: '+esc(teacher.name||'-')}</p>
         </div>
-        ${getMeetBtn(c, '수업 입장하기 →')}
+        ${c.status==='cancelled'||c.mode==='offline' ? `<span class="wait-chip" style="background:rgba(255,255,255,.9)">${c.status==='cancelled'?'취소된 수업':'대면 수업'+(c.place?' · '+esc(c.place):'')}</span>` : enterBtn(c, '수업 들어가기 →', true)}
       </div>`;
     });
+  } else {
+    h += `<div class="card section-gap" style="text-align:center;padding:24px 20px;">
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px;">오늘은 수업이 없어요</div>
+      <div style="font-size:13px;color:var(--text2);">${nextOne ? '다음 수업: '+fmtFull(nextOne.datetime)+' '+(nextOne.type==='interview'?'3대1 모의면접':nextOne.type==='makeup'?'보충 수업':'1대1 수업') : '예정된 수업이 아직 없어요.'}</div>
+    </div>`;
   }
 
   // 공지
@@ -568,12 +635,12 @@ function renderStudent() {
       const panelNames = isInterview ? c.teacherIds.map(id=>esc(getTeacher(id).name)).join(', ') : esc(getTeacher(c.teacherIds&&c.teacherIds[0]).name);
       h += `<div class="class-card">
         <div class="class-info">
-          <div class="class-time">${fmtFull(c.datetime)} ${typeBadge(c.type)}</div>
+          <div class="class-time">${fmtFull(c.datetime)} ${typeBadge(c.type)} ${modeBadge(c)}</div>
           <div class="class-meta"><span>${panelNames}</span>
             ${c.docsLink?`<a href="${esc(c.docsLink)}" target="_blank" style="color:var(--accent)">자소서 문서</a>`:''}
           </div>
         </div>
-        <div class="class-actions">${getMeetBtn(c, '수업 입장하기 →')}</div>
+        <div class="class-actions">${enterBtn(c, '수업 들어가기 →', true)}</div>
       </div>`;
     });
   }
@@ -613,6 +680,7 @@ function renderTeacher() {
   const upcoming = myClasses.filter(c=>!isPast(c.datetime)&&!isToday(c.datetime));
   const past = myClasses.filter(c=>isPast(c.datetime)&&!isToday(c.datetime)).reverse().slice(0,8);
   const myStudents = STUDENTS.filter(s=>s.teacherId===teacher.id);
+  const noFeedback = activeClasses(myClasses).filter(c=>isPast(c.datetime) && !isToday(c.datetime) && !c.feedback);
 
   let h = `<div class="page-title">${esc(teacher.name)}</div>
   <div class="page-sub">담당 학생 ${myStudents.length}명 · 오늘 수업 ${todayClasses.length}건</div>
@@ -628,6 +696,14 @@ function renderTeacher() {
       <div style="margin-top:8px;"><a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-interview btn-sm" style="display:inline-flex;">면접실 입장</a></div>
     </div>
   </div>`;
+  if (!teacher.meetLink) {
+    h += `<div class="check-box"><b>내 미트 링크가 없습니다</b>1대1·보충 수업에 학생이 들어올 수 없어요. 관리자에게 미트 링크 등록을 부탁해 주세요.</div>`;
+  }
+  if (noFeedback.length) {
+    h += `<div class="check-box"><b>피드백을 아직 안 쓴 수업 ${noFeedback.length}건</b>
+      ${noFeedback.slice(0,5).map(c=>`${fmtFull(c.datetime)} · ${esc(getStudent(c.studentId).name)} <a href="#" onclick="openFeedback('${c.id}');return false;" style="color:var(--accent)">쓰기</a>`).join('<br>')}
+    </div>`;
+  }
 
   // 오늘 수업
   if (todayClasses.length > 0) {
@@ -637,7 +713,7 @@ function renderTeacher() {
       const isInterview = c.type==='interview';
       h += `<div class="class-card ${isInterview?'today-interview':'today'}">
         <div class="class-info">
-          <div class="class-time">${fmtDate(c.datetime)} · ${esc(student.name)} ${typeBadge(c.type)}</div>
+          <div class="class-time">${fmtDate(c.datetime)} · ${esc(student.name)} ${typeBadge(c.type)} ${modeBadge(c)}</div>
           <div class="class-meta"><span>${esc(student.school)}</span>
             ${isInterview?`<span>면접관: ${c.teacherIds.map(id=>esc(getTeacher(id).name)).join(', ')}</span>`:''}
             ${student&&student.essayDoc?`<a href="${esc(student.essayDoc)}" target="_blank" style="color:var(--accent)">📝 자소서 첨삭</a>`:''}
@@ -646,7 +722,7 @@ function renderTeacher() {
         </div>
         <div class="class-actions">
           <button class="btn btn-outline btn-sm" onclick="openFeedback('${c.id}')">피드백</button>
-          ${getMeetBtn(c, '입장')}
+          ${enterBtn(c, '입장', false)}
         </div>
       </div>`;
     });
@@ -659,10 +735,10 @@ function renderTeacher() {
       const student = getStudent(c.studentId);
       h += `<div class="class-card">
         <div class="class-info">
-          <div class="class-time">${fmtFull(c.datetime)} · ${esc(student.name)} ${typeBadge(c.type)}</div>
+          <div class="class-time">${fmtFull(c.datetime)} · ${esc(student.name)} ${typeBadge(c.type)} ${modeBadge(c)}</div>
           <div class="class-meta"><span>${esc(student.school)}</span></div>
         </div>
-        <div class="class-actions">${getMeetBtn(c, '입장')}</div>
+        <div class="class-actions">${enterBtn(c, '입장', false)}</div>
       </div>`;
     });
   }
@@ -729,7 +805,19 @@ function adminTab(tab) {
 
 function renderAdminSchedule() {
   const sorted = [...CLASSES].sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
-  let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+  // 하루 전 점검: 내일 온라인 수업 중 미트 링크가 없는 것
+  const tmr = activeClasses(CLASSES).filter(c=>c.datetime && c.datetime.startsWith(tomorrow()) && c.mode!=='offline');
+  const noLink = tmr.filter(c=>getMeetLink(c)==='#');
+  // 피드백이 3일 넘게 없는 지난 수업
+  const late = activeClasses(CLASSES).filter(c=>!c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
+  let h = '';
+  if (noLink.length || late.length || tmr.length) {
+    h += `<div class="check-box"><b>점검</b>
+      내일 온라인 수업 ${tmr.length}건${noLink.length?` · <span style="color:var(--red)">미트 링크 없는 수업 ${noLink.length}건: ${noLink.map(c=>fmtDate(c.datetime)+' '+esc(getTeacher((c.teacherIds||[])[0]).name)).join(', ')}</span>`:' · 링크 모두 있음'}
+      ${late.length?`<br><span style="color:var(--red)">피드백이 3일 넘게 없는 수업 ${late.length}건</span>: ${late.slice(0,6).map(c=>fmtDate(c.datetime)+' '+esc(getStudent(c.studentId).name)+'('+(c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(',')+')').join(', ')}${late.length>6?' 외':''}`:''}
+    </div>`;
+  }
+  h += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
     <span style="font-size:13px;color:var(--text2);">전체 ${sorted.length}건</span>
     <button class="btn btn-primary btn-sm" onclick="openClassModal()">+ 수업 등록</button>
   </div>
@@ -740,7 +828,7 @@ function renderAdminSchedule() {
     const s = getStudent(c.studentId);
     const teacherNames = (c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(', ');
     h += `<tr>
-      <td>${typeBadge(c.type)}</td>
+      <td>${typeBadge(c.type)} ${modeBadge(c)}</td>
       <td style="white-space:nowrap;font-weight:500;">${fmtFull(c.datetime)}</td>
       <td>${s.name||'-'}</td>
       <td style="font-size:12px;color:var(--text2);">${teacherNames}</td>
@@ -748,6 +836,7 @@ function renderAdminSchedule() {
       <td><span class="badge ${c.attendance==='출석'?'badge-green':c.attendance?'badge-red':'badge-gray'}">${c.attendance||'-'}</span></td>
       <td style="display:flex;gap:4px;flex-wrap:nowrap;">
         <button class="btn btn-outline btn-sm" onclick="openClassModal('${c.id}')">수정</button>
+        ${c.status==='cancelled' ? '' : `<button class="btn btn-outline btn-sm" onclick="cancelClass('${c.id}')">취소</button>`}
         <button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-light);" onclick="deleteClass('${c.id}')">삭제</button>
       </td>
     </tr>`;
@@ -969,7 +1058,8 @@ function selectType(type) {
   selectedType = type;
   document.getElementById('type-btn-1on1').className = 'type-btn' + (type==='1on1'?' active-1on1':'');
   document.getElementById('type-btn-interview').className = 'type-btn' + (type==='interview'?' active-interview':'');
-  document.getElementById('teacher-1on1-wrap').style.display = type==='1on1'?'':'none';
+  document.getElementById('type-btn-makeup').className = 'type-btn' + (type==='makeup'?' active-makeup':'');
+  document.getElementById('teacher-1on1-wrap').style.display = type!=='interview'?'':'none';
   document.getElementById('teacher-interview-wrap').style.display = type==='interview'?'':'none';
 }
 
@@ -994,16 +1084,24 @@ function openClassModal(classId) {
     if (c) {
       selectType(c.type);
       fStudent.value = c.studentId;
-      if (c.type==='1on1') fTeacher.value = c.teacherIds[0];
+      if (c.type!=='interview') fTeacher.value = c.teacherIds[0];
       else c.teacherIds.forEach(id=>{ const el=document.getElementById('chk-'+id); if(el) el.checked=true; });
       document.getElementById('f-datetime').value = c.datetime;
       document.getElementById('f-docs').value = c.docsLink||'';
+      document.getElementById('f-mode').value = c.mode==='offline' ? 'offline' : 'online';
+      document.getElementById('f-place').value = c.place||'';
     }
   } else {
     selectType('1on1');
     document.getElementById('f-datetime').value = '';
     document.getElementById('f-docs').value = '';
+    document.getElementById('f-mode').value = 'online';
+    document.getElementById('f-place').value = '';
   }
+  document.getElementById('f-place-wrap').style.display = document.getElementById('f-mode').value==='offline'?'':'none';
+  document.getElementById('f-repeat').checked = false;
+  document.getElementById('f-repeat-wrap').style.display = classId ? 'none' : '';
+  document.getElementById('f-conflict').textContent = '';
   document.getElementById('modal-class').style.display = 'flex';
 }
 
@@ -1014,8 +1112,12 @@ function saveClass() {
   if (!studentId) { alert('학생을 선택하세요.'); return; }
   if (!datetime) { alert('수업 일시를 입력하세요.'); return; }
 
+  const mode = document.getElementById('f-mode').value;
+  const place = mode==='offline' ? document.getElementById('f-place').value.trim() : '';
+  const repeat = !editingClassId && document.getElementById('f-repeat').checked;
+
   let teacherIds;
-  if (selectedType==='1on1') {
+  if (selectedType!=='interview') {
     const tid = document.getElementById('f-teacher').value;
     if (!tid) { alert('담당 선생님을 선택하세요.'); return; }
     teacherIds = [tid];
@@ -1027,22 +1129,90 @@ function saveClass() {
     if (teacherIds.length === 0) { alert('면접 패널 선생님을 1명 이상 선택하세요.'); return; }
   }
 
-  const classData = editingClassId
-    ? {id:editingClassId, type:selectedType, studentId, teacherIds, datetime, docsLink,
-       feedback: CLASSES.find(x=>x.id===editingClassId)?.feedback||'',
-       attendance: CLASSES.find(x=>x.id===editingClassId)?.attendance||''}
-    : {id:'c'+Date.now(), type:selectedType, studentId, teacherIds, datetime, docsLink, feedback:'', attendance:''};
+  // 매주 반복이면 4주치 시각을 만듦
+  const times = [datetime];
+  if (repeat) for (let w=1; w<4; w++) { const d=new Date(datetime); d.setDate(d.getDate()+7*w); times.push(`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`); }
 
-  if (editingClassId) {
-    const idx = CLASSES.findIndex(x=>x.id===editingClassId);
-    if (idx>=0) CLASSES[idx] = classData;
-  } else {
-    CLASSES.push(classData);
+  // 겹침 확인: 같은 선생님·학생이 1시간 안에 다른 수업이 있으면 알리고, 그 시각에 비는 선생님을 보여 줌
+  const clashes = [];
+  times.forEach(t => {
+    const t0 = new Date(t);
+    activeClasses(CLASSES).forEach(c => {
+      if (c.id===editingClassId) return;
+      if (Math.abs(new Date(c.datetime) - t0) >= 60*60000) return;
+      const sameTeacher = (c.teacherIds||[]).some(id=>teacherIds.includes(id));
+      if (sameTeacher || c.studentId===studentId) clashes.push({t, c, sameTeacher});
+    });
+  });
+  if (clashes.length) {
+    const busy = new Set();
+    activeClasses(CLASSES).forEach(c=>{ if (Math.abs(new Date(c.datetime)-new Date(times[0]))<60*60000) (c.teacherIds||[]).forEach(id=>busy.add(id)); });
+    const free = TEACHERS.filter(t=>!busy.has(t.id)).map(t=>t.name);
+    const msg = clashes.slice(0,4).map(x=>`${fmtFull(x.t)}: ${x.sameTeacher?'선생님':'학생'}이 ${fmtDate(x.c.datetime)} ${getStudent(x.c.studentId).name} 수업과 겹침`).join('\n');
+    if (!confirm(`겹치는 수업이 있습니다.\n${msg}\n\n그 시각에 비는 선생님: ${free.join(', ')||'없음'}\n\n그래도 저장할까요?`)) return;
   }
-  saveClassToFirestore(classData).catch(e=>{ console.error(e); alert('저장 중 오류가 발생했습니다. 네트워크 연결을 확인해주세요.'); });
+
+  const prev = editingClassId ? CLASSES.find(x=>x.id===editingClassId) : null;
+  const list = times.map((t,i) => prev
+    ? {...prev, type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place}
+    : {id:'c'+Date.now()+(i?'_'+i:''), type:selectedType, studentId, teacherIds, datetime:t, docsLink, mode, place, feedback:'', attendance:''});
+
+  list.forEach(classData => {
+    if (prev) {
+      const idx = CLASSES.findIndex(x=>x.id===prev.id);
+      if (idx>=0) CLASSES[idx] = classData;
+    } else {
+      CLASSES.push(classData);
+    }
+    saveClassToFirestore(classData).catch(e=>{ console.error(e); alert('저장 중 오류가 발생했습니다. 네트워크 연결을 확인해주세요.'); });
+  });
   closeModal('modal-class');
   renderPage('admin');
   setTimeout(()=>adminTab('schedule'),0);
+  // 시각·방식이 바뀌었으면 안내 문구를 띄움(보내기는 사람이)
+  if (prev && (prev.datetime!==datetime || (prev.mode||'online')!==mode || (prev.place||'')!==place)) {
+    showGuide(`[머스트] ${getStudent(studentId).name} 학생 수업 시간이 바뀌었습니다.\n이전: ${fmtFull(prev.datetime)}\n변경: ${fmtFull(datetime)}${mode==='offline'?' · 대면'+(place?' '+place:''):' · 온라인'}\n확인 부탁드립니다.`);
+  }
+}
+
+async function cancelClass(classId) {
+  const c = CLASSES.find(x=>x.id===classId);
+  if (!c || !confirm(`${fmtFull(c.datetime)} ${getStudent(c.studentId).name} 수업을 취소할까요?\n(기록은 남고 학생 화면에 '취소됨'으로 보입니다)`)) return;
+  c.status = 'cancelled';
+  try { await saveClassToFirestore(c); } catch(e) { console.error(e); alert('저장 중 오류가 발생했습니다.'); return; }
+  renderPage('admin'); setTimeout(()=>adminTab('schedule'),0);
+  showGuide(`[머스트] ${getStudent(c.studentId).name} 학생 ${fmtFull(c.datetime)} 수업이 취소되었습니다.\n보강 일정은 따로 안내드리겠습니다.`);
+}
+
+function showGuide(text) {
+  document.getElementById('guide-text').value = text;
+  document.getElementById('modal-guide').style.display = 'flex';
+}
+function copyGuide() {
+  const el = document.getElementById('guide-text');
+  (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject())
+    .catch(()=>{ el.select(); document.execCommand('copy'); })
+    .finally(()=>{ closeModal('modal-guide'); });
+}
+
+// ── 바로 들어오기: 데스크·온에서 /#next 또는 /#class=수업ID 로 열면 그 수업을 맨 위에 띄움
+function showEnterBanner(role) {
+  const m = location.hash.match(/^#(?:class=([\w-]+)|next)$/);
+  if (!m || !role) return;
+  let mine = activeClasses(CLASSES);
+  if (role==='student') { const s=STUDENTS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>s && c.studentId===s.id); }
+  else if (role==='teacher') { const t=TEACHERS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>t && (c.teacherIds||[]).includes(t.id)); }
+  let c = m[1] ? mine.find(x=>x.id===m[1]) : null;
+  if (!c) c = mine.filter(x=>minutesToStart(x) > -OPEN_AFTER_MIN).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))[0];
+  const body = document.getElementById('app-body');
+  const div = document.createElement('div');
+  div.className = 'enter-banner';
+  div.innerHTML = c
+    ? `<div><div class="eb-title">${fmtFull(c.datetime)} ${typeBadge(c.type)} ${modeBadge(c)}</div>
+        <div style="font-size:13px;color:var(--text2);">${esc(getStudent(c.studentId).name)} · ${(c.teacherIds||[]).map(id=>esc(getTeacher(id).name)).join(', ')}</div></div>
+       ${enterBtn(c, '수업 들어가기 →', role==='student')}`
+    : '<div class="eb-title">지금 들어갈 수업이 없습니다</div>';
+  body.prepend(div);
 }
 
 function openStudentModal(studentId) {
