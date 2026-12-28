@@ -53,6 +53,12 @@
   .btn-logout:hover{color:var(--text);border-color:var(--text3);}
   .app-body{padding:28px 24px;max-width:980px;margin:0 auto;}
 
+  .moves{display:flex;gap:8px;max-width:980px;margin:0 auto;padding:16px 24px 0;}
+  .moves[hidden]{display:none;}
+  .moves button{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;}
+  .moves button:hover{background:var(--surface2);}
+  .moves button:disabled{opacity:.5;cursor:default;}
+
   /* ── 공통 컴포넌트 ── */
   .page-title{font-size:20px;font-weight:700;margin-bottom:4px;letter-spacing:-0.3px;}
   .page-sub{font-size:13px;color:var(--text2);margin-bottom:24px;}
@@ -156,6 +162,7 @@
   @media(max-width:640px){
     .grid2,.grid3,.grid4{grid-template-columns:1fr;}
     .app-body{padding:16px;}
+    .moves{padding:12px 16px 0;}
     .class-card{flex-direction:column;align-items:flex-start;}
     .login-card{width:92%;padding:32px 20px;}
     .today-highlight{flex-direction:column;align-items:flex-start;}
@@ -247,6 +254,10 @@
       <button class="btn-logout" onclick="logout()">로그아웃</button>
     </div>
   </header>
+  <div class="moves" id="moves" hidden>
+    <button type="button" id="mv-back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>이전</button>
+    <button type="button" id="mv-home">처음으로</button>
+  </div>
   <div class="app-body" id="app-body"></div>
 </div>
 
@@ -413,7 +424,7 @@ async function login() {
 async function logout() {
   await window._signOut(window._auth);
   currentUser = null;
-  currentViewRole = null;
+  currentViewRole = null; mvKey = null; curTab = 'schedule';
   STUDENTS = []; CLASSES = []; NOTICES = []; TEACHERS = [...DEFAULT_TEACHERS];
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('app').style.display = 'none';
@@ -467,7 +478,58 @@ function showApp(role) {
     switchBtn.style.display = 'none';
   }
   renderPage(role);
+  mvSoon();
 }
+
+// ══════════════════════════════════════════
+//  이전 · 처음으로
+//  화면(역할·관리 메뉴)이 바뀔 때마다 브라우저 기록에 한 칸씩 남겨서
+//  휴대폰의 뒤로 가기도 이전 단추와 똑같이 움직인다
+// ══════════════════════════════════════════
+let curTab = 'schedule', mvI = 0, mvKey = null, mvTimer = null, mvSkip = false, mvTyped = false;
+const mvNow = () => currentViewRole === 'admin' ? 'admin|'+curTab : String(currentViewRole);
+const mvModal = () => [...document.querySelectorAll('.modal-overlay')].find(m=>m.style.display !== 'none');
+function mvSoon() { clearTimeout(mvTimer); mvTimer = setTimeout(mvMark, 30); }
+function mvMark() {
+  if (!currentUser || !currentViewRole || mvSkip) return;
+  const k = mvNow();
+  if (k !== mvKey) {
+    const first = mvKey === null;
+    if (first) mvI = 0; else mvI++;
+    mvKey = k;
+    history[first ? 'replaceState' : 'pushState']({room:currentUser.email, i:mvI, role:currentViewRole, tab:curTab}, '');
+  }
+  mvPaint();
+}
+function mvHome() { return getRole() === 'admin' ? 'admin|schedule' : String(getRole()); }
+function mvPaint() {
+  const home = mvNow() === mvHome();
+  document.getElementById('moves').hidden = home && mvI < 1;
+  document.getElementById('mv-back').disabled = mvI < 1;
+  document.getElementById('mv-home').disabled = home;
+}
+function mvShow(role, tab) {
+  currentViewRole = role; showApp(role);
+  if (role === 'admin') adminTab(tab);
+}
+window.addEventListener('popstate', e => {
+  if (mvSkip) { mvSkip = false; return; }
+  const st = e.state;
+  if (!currentUser || !st || st.room !== currentUser.email) return;
+  // 창이 열려 있으면 화면은 두고 창만 닫는다
+  const m = mvModal();
+  if (m && st.i !== mvI) {
+    mvSkip = true; history.go(mvI - st.i);
+    if (!mvTyped || confirm('적던 내용을 지우고 닫을까요?')) closeModal(m.id);
+    return;
+  }
+  mvI = st.i; mvKey = st.role === 'admin' ? 'admin|'+st.tab : st.role;
+  mvShow(st.role, st.tab); mvPaint(); window.scrollTo(0,0);
+});
+document.addEventListener('input', e => { if (e.target.closest('.modal')) mvTyped = true; });
+document.addEventListener('click', e => { if (!mvModal()) mvTyped = false; }, true);
+document.getElementById('mv-back').onclick = () => { if (mvI > 0) history.back(); };
+document.getElementById('mv-home').onclick = () => { mvShow(getRole(), 'schedule'); window.scrollTo(0,0); };
 
 // ══════════════════════════════════════════
 //  유틸
@@ -717,6 +779,7 @@ function renderAdmin() {
 }
 
 function adminTab(tab) {
+  curTab = tab; mvSoon();
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.getElementById('tab-'+tab).classList.add('active');
   const c = document.getElementById('admin-content');
