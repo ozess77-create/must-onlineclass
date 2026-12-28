@@ -377,6 +377,35 @@
     .card{margin-bottom:20px;padding-top:14px;}
     .next{padding-bottom:28px;}
   }
+
+  /* v5: 그때그때 여는 수업 */
+  .open-box{display:flex;flex-direction:column;gap:12px;padding:20px 0 28px;border-top:1px solid #E1E6EB;margin-bottom:8px;}
+  .open-box .card-title{margin-bottom:0;}
+  .open-box select,.open-box input{width:100%;}
+  .seg{display:flex;gap:6px;}
+  .seg button{flex:1;min-height:46px;border:1px solid #CFD6DD;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#3D4752;cursor:pointer;white-space:nowrap;}
+  .seg button.on{border-color:#1F2933;background:#1F2933;color:#fff;font-weight:600;}
+  .o-panel{display:flex;flex-wrap:wrap;gap:4px 14px;}
+  .o-panel .meta{flex:0 0 100%;}
+  .o-panel[hidden]{display:none;}
+  .o-panel .checkbox-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:40px;}
+  .o-panel .checkbox-item input{width:18px;height:18px;margin:0;flex:0 0 auto;}
+  #o-when-wrap{display:flex;flex-direction:column;gap:6px;}
+  #o-when-wrap[hidden]{display:none;}
+  .open-box .btn-ghost{align-self:center;}
+  .live{padding:4px 0 28px;margin-bottom:8px;}
+  .live .status{font-size:14px;font-weight:600;color:#0067A8;margin-bottom:6px;}
+  .live .big{font-size:24px;font-weight:700;letter-spacing:-0.5px;line-height:1.3;margin-bottom:4px;}
+  .live .limit{margin-top:6px;font-size:14px;color:#B4560E;}
+  .live .next-act .rejoin{text-align:left;}
+  .live-acts{display:flex;justify-content:space-between;align-items:center;margin-top:12px;}
+  .quiet{padding:28px 0;color:#5B6672;font-size:15px;line-height:1.7;border-top:1px solid #E1E6EB;border-bottom:1px solid #E1E6EB;margin-bottom:28px;}
+  .admin-open{margin:4px 0 28px;}
+  .admin-open summary{list-style:none;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:8px;background:#0075BF;color:#fff;font-weight:600;cursor:pointer;}
+  .admin-open summary::-webkit-details-marker{display:none;}
+  .admin-open[open] summary{background:#EEF1F4;color:#1F2933;}
+  .admin-open .open-box{border-top:0;}
+  @media(min-width:861px){ .open-box,.live,.quiet{max-width:560px;} }
 </style>
 
   <!-- Firebase SDK -->
@@ -624,7 +653,7 @@
       <select id="f-attend"><option value="출석">출석</option><option value="결석">결석</option><option value="지각">지각</option></select>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-feedback')">취소</button>
+      <button class="btn btn-outline btn-sm" onclick="closingId=null;closeModal('modal-feedback')">닫기</button>
       <button class="btn btn-primary btn-sm" onclick="saveFeedback()">저장</button>
     </div>
   </div>
@@ -846,7 +875,12 @@ function getMeetLink(cls) {
 // 학생: 시작 10분 전부터 2시간 뒤까지만 열림. 대면·취소 수업은 단추 대신 안내.
 const OPEN_BEFORE_MIN = 10, OPEN_AFTER_MIN = 120;
 function minutesToStart(cls) { return (new Date(cls.datetime) - new Date()) / 60000; }
-function canEnterNow(cls) { const m = minutesToStart(cls); return m <= OPEN_BEFORE_MIN && m >= -OPEN_AFTER_MIN; }
+function canEnterNow(cls) { if (isOpen(cls)) return true; if (cls.status==='done') return false; const m = minutesToStart(cls); return m <= OPEN_BEFORE_MIN && m >= -OPEN_AFTER_MIN; }
+// 그때그때 여는 수업: 선생님이 '수업 열기'를 누르면 status 'open', '수업 끝내기'를 누르면 'done'
+const OPEN_KEEP_MIN = 240;
+function isOpen(c) { return c.status==='open' && minutesToStart(c) > -OPEN_KEEP_MIN; }
+function nowLocal() { const d=new Date(); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function isScheduled(c) { return !c.status && !isPast(c.datetime); }
 function enterBtn(cls, label, forStudent) {
   if (cls.status==='cancelled') return '<span class="wait-chip">취소된 수업</span>';
   if (cls.mode==='offline') return `<span class="wait-chip">대면 수업${cls.place?' · '+esc(cls.place):''}</span>`;
@@ -950,64 +984,136 @@ function nextCard(c, forStudent, whoLine) {
 function soonest(list) { return activeClasses(list).filter(x=>minutesToStart(x) > -OPEN_AFTER_MIN).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))[0]; }
 
 // ══════════════════════════════════════════
-//  학생 화면
+//  지금 수업 열기 (선생님·관리자)
+// ══════════════════════════════════════════
+let openType = '1on1';
+function myTeacher() { return TEACHERS.find(t=>t.email===currentUser.email); }
+function openPanel(asAdmin) {
+  const me = myTeacher();
+  const mineFirst = [...STUDENTS].sort((a,b)=>((b.teacherId===(me&&me.id))-(a.teacherId===(me&&me.id))) || String(a.name).localeCompare(String(b.name)));
+  const others = TEACHERS.filter(t=>!me || t.id!==me.id);
+  return `<div class="open-box" id="open-box">
+    <div class="card-title">지금 수업 열기</div>
+    <div class="seg" role="radiogroup">
+      ${[['1on1','1대1'],['makeup','보충'],['interview','3대1 면접']].map(([v,l])=>`<button type="button" role="radio" aria-checked="${openType===v}" class="${openType===v?'on':''}" onclick="setOpenType('${v}')">${l}</button>`).join('')}
+    </div>
+    <select id="o-student" aria-label="학생">${mineFirst.map(x=>`<option value="${x.id}">${esc(x.name)}${x.school?' · '+esc(x.school):''}</option>`).join('')}</select>
+    ${asAdmin||!me ? `<select id="o-teacher" aria-label="선생님">${TEACHERS.map(t=>`<option value="${t.id}">${esc(t.name)} 선생님</option>`).join('')}</select>` : ''}
+    <div id="o-panel" class="o-panel" ${openType==='interview'?'':'hidden'}><div class="meta" style="margin-bottom:6px">함께할 선생님</div>
+      ${others.map(t=>`<label class="checkbox-item"><input type="checkbox" class="o-with" value="${t.id}"> ${esc(t.name)}</label>`).join('')}</div>
+    <div id="o-when-wrap" hidden><label class="meta" for="o-when">약속 시간</label><input type="datetime-local" id="o-when"></div>
+    <button class="btn btn-primary btn-big" id="o-go" onclick="openNow()">수업 열기</button>
+    <button type="button" class="btn-ghost" id="o-later" onclick="toggleLater()">시간 정해서 약속 잡기</button>
+  </div>`;
+}
+function setOpenType(v) { openType = v; renderPage(currentViewRole); }
+function toggleLater() {
+  const w = document.getElementById('o-when-wrap'); w.hidden = !w.hidden;
+  document.getElementById('o-go').textContent = w.hidden ? '수업 열기' : '약속 잡기';
+  document.getElementById('o-later').textContent = w.hidden ? '시간 정해서 약속 잡기' : '지금 열기로 돌아가기';
+}
+async function openNow() {
+  const me = myTeacher();
+  const studentId = document.getElementById('o-student').value;
+  const tSel = document.getElementById('o-teacher');
+  const lead = tSel ? tSel.value : (me && me.id);
+  if (!studentId || !lead) { alert('학생과 선생님을 골라 주세요.'); return; }
+  const teacherIds = [lead, ...[...document.querySelectorAll('.o-with:checked')].map(x=>x.value).filter(id=>id!==lead)];
+  if (openType==='interview' && teacherIds.length<2) { alert('3대1 면접은 함께할 선생님을 골라 주세요.'); return; }
+  const later = !document.getElementById('o-when-wrap').hidden;
+  const when = later ? document.getElementById('o-when').value : nowLocal();
+  if (later && !when) { alert('약속 시간을 넣어 주세요.'); return; }
+  const c = { id:'c'+Date.now(), type:openType, studentId, teacherIds, datetime:when, minutes: openType==='interview'?50:60, mode:'online', place:'', docsLink:'', callRoom:newCallRoom(), feedback:'', attendance:'' };
+  if (!later) c.status = 'open';
+  try { await saveClassToFirestore(c); } catch(e) { console.error(e); alert('열지 못했어요. 인터넷을 확인해 주세요.'); return; }
+  CLASSES.push(c);
+  renderPage(currentViewRole);
+  const st = getStudent(studentId);
+  showGuide(later
+    ? `[머스트] ${st.name} 학생, ${fmtFull(when)}에 온라인 ${typeName(c)}이 있어요. 시간이 되면 룸에서 '들어가기'를 눌러 주세요.\n${location.origin}/#next`
+    : `[머스트] ${st.name} 학생, 지금 온라인 수업을 열었어요. 룸에서 '들어가기'를 눌러 주세요.\n${location.origin}/#next`);
+}
+function guideFor(id) {
+  const c = CLASSES.find(x=>x.id===id); if (!c) return;
+  showGuide(`[머스트] ${getStudent(c.studentId).name} 학생, 지금 온라인 수업을 열었어요. 룸에서 '들어가기'를 눌러 주세요.\n${location.origin}/#next`);
+}
+let closingId = null;
+function endClass(id) { closingId = id; openFeedback(id); }
+// 학생·선생님 화면은 20초마다 수업만 다시 읽어, 선생님이 연 수업이 바로 보이게 함
+async function refreshClasses() {
+  if (document.hidden || !currentUser || !['student','teacher','admin'].includes(currentViewRole)) return;
+  if ([...document.querySelectorAll('.modal-overlay')].some(m=>m.style.display==='flex')) return;
+  const a = document.activeElement; if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+  try {
+    const { collection, getDocs, orderBy, query } = window._firestoreOps;
+    const snap = await getDocs(query(collection(window._db, 'classes'), orderBy('datetime', 'asc')));
+    const next = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    if (JSON.stringify(next) !== JSON.stringify(CLASSES)) { CLASSES = next; const t = curTab; renderPage(currentViewRole); if (currentViewRole==='admin' && t) adminTab(t); }
+  } catch(e) { console.error(e); }
+}
+setInterval(refreshClasses, 20000);
+
+function openRow(c, forStudent) {
+  const st = getStudent(c.studentId);
+  const mins = Math.max(0, Math.round(-minutesToStart(c)));
+  return `<div class="live">
+    <div class="status">${isOpen(c)?`열린 지 ${mins}분`:`${md(c)} ${hm(c)} 약속`}</div>
+    <div class="big">${forStudent ? esc(teacherNames(c))+' 선생님이 기다려요' : esc(st.name)+' · '+typeName(c)}</div>
+    <div class="meta">${forStudent ? typeName(c) : teacherNames(c)+' 선생님'} · ${usesRoomCall(c)?'룸 화상':'구글 미트'}</div>
+    ${meetLimited(c)?`<div class="limit">미트는 열고 60분 뒤 끝나요</div>`:''}
+    <div class="next-act" style="align-items:stretch;margin-top:14px">${bigEnter(c, forStudent)}</div>
+    ${forStudent?'':`<div class="live-acts"><button type="button" class="btn-ghost" onclick="guideFor('${c.id}')">학생에게 보낼 글</button><button type="button" class="btn btn-outline btn-sm" onclick="endClass('${c.id}')">수업 끝내기</button></div>`}
+  </div>`;
+}
+function pastRows(list, forStudent) {
+  return list.map(c=>`<div class="li${forStudent?'':' tap'}" ${forStudent?'':`role="button" tabindex="0" onclick="openFeedback('${c.id}')"`} style="align-items:flex-start"><div class="d">${md(c)}</div><div class="n">
+    <b>${forStudent?typeName(c):esc(getStudent(c.studentId).name)+' · '+typeName(c)} ${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}</b>
+    ${forStudent?`<small>${teacherNames(c)} 선생님</small>`:''}
+    ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:`<small${forStudent?'':' style="color:#B4560E"'}>${forStudent?'피드백 작성 전':'피드백 쓰기'}</small>`}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════════
+//  학생 화면: 열린 수업이 있을 때만 크게
 // ══════════════════════════════════════════
 function renderStudent() {
   const student = STUDENTS.find(s => s.email === currentUser.email);
   if (!student) return '<div class="empty-state">등록된 학생 정보가 없습니다. 담당 선생님께 문의해 주세요.</div>';
   const teacher = getTeacher(student.teacherId) || {};
-  const mine = CLASSES.filter(c=>c.studentId===student.id).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const next = soonest(mine);
+  const mine = activeClasses(CLASSES.filter(c=>c.studentId===student.id));
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
-  const upcoming = mine.filter(c=>c!==next && !isPast(c.datetime));
-  const past = mine.filter(c=>isPast(c.datetime) && c!==next).reverse();
-  const pastCard = past.length ? `<div class="card"><div class="card-title">지난 수업과 피드백</div>
-      ${past.slice(0,8).map(c=>`<div class="li" style="align-items:flex-start"><div class="d">${md(c)} ${hm(c)}</div><div class="n">
-        <b>${typeName(c)} ${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}</b>
-        <small>${teacherNames(c)}</small>
-        ${c.feedback?`<div class="fb">${esc(c.feedback)}</div>`:'<small>피드백 작성 전</small>'}</div></div>`).join('')}</div>` : '';
-  const side = upcoming.length ? `<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>` : '';
-  const docCard = student.essayDoc ? `<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>` : '';
+  const live = mine.filter(c=>isOpen(c) || (!c.status && canEnterNow(c)));
+  const plan = mine.filter(c=>isScheduled(c) && !live.includes(c)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
   return `<div class="page-title">${esc(student.name)} 학생</div>
-  <div class="page-sub">${esc(student.school||'')}${student.school?' · ':''}담임 ${esc(teacher.name||'-')}</div>
+  <div class="page-sub">담임 ${esc(teacher.name||'-')} 선생님</div>
   ${noticeLine()}
-  ${nextCard(next, true, next ? teacherNames(next)+' 선생님' : '')}
-  <div class="grid-main"><div class="stack">${side}${pastCard}</div><div class="stack">${docCard}</div></div>
-  ${timeGuideCard(mine)}`;
+  ${live.length ? live.map(c=>openRow(c,true)).join('') : `<div class="quiet">지금 열린 수업이 없어요.<br>선생님이 수업을 열면 여기에 '들어가기'가 나와요.</div>`}
+  ${plan.length?`<div class="card"><div class="card-title">약속된 수업</div>${plan.slice(0,4).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${typeName(c)}</b><small>${teacherNames(c)} 선생님</small></div></div>`).join('')}</div>`:''}
+  ${past.length?`<div class="card"><div class="card-title">지난 수업과 피드백</div>${pastRows(past.slice(0,8), true)}</div>`:''}
+  ${student.essayDoc?`<div class="card"><div class="card-title">자소서 문서</div><a href="${esc(student.essayDoc)}" target="_blank" class="btn btn-outline">문서 열기</a></div>`:''}`;
 }
 
 // ══════════════════════════════════════════
-//  선생님 화면
+//  선생님 화면: '지금 수업 열기'가 중심
 // ══════════════════════════════════════════
 function renderTeacher() {
-  const teacher = TEACHERS.find(t=>t.email===currentUser.email);
+  const teacher = myTeacher();
   if (!teacher) return '<div class="empty-state">선생님 정보를 찾을 수 없습니다.</div>';
-  const mine = CLASSES.filter(c=>(c.teacherIds||[]).includes(teacher.id)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const todayList = mine.filter(c=>isToday(c.datetime));
-  const next = soonest(mine);
+  const mine = activeClasses(CLASSES.filter(c=>(c.teacherIds||[]).includes(teacher.id)));
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
-  const upcoming = mine.filter(c=>!isPast(c.datetime) && !isToday(c.datetime)).slice(0,6);
-  const noFeedback = activeClasses(mine).filter(c=>isPast(c.datetime) && !isToday(c.datetime) && !c.feedback);
-  const row = c => { const st=getStudent(c.studentId); return `<div class="li${c.status==='cancelled'?' off':''}"><div class="d">${hm(c)}</div>
-    <div class="n"><b>${esc(st.name)} · ${typeName(c)} ${modeBadge(c)}</b><small>${esc(st.school||'')}${c.type==='interview'?' · 면접관 '+teacherNames(c):''}${st.essayDoc?` · <a href="${esc(st.essayDoc)}" target="_blank" style="color:#0067A8">자소서</a>`:''}</small></div>
-    <div class="a"><button class="btn-ghost" onclick="openFeedback('${c.id}')">${c.feedback?'피드백 고치기':'피드백'}</button>${enterBtn(c,'들어가기',false)}</div></div>`; };
+  const live = mine.filter(c=>isOpen(c) || (!c.status && canEnterNow(c)));
+  const plan = mine.filter(c=>isScheduled(c) && !live.includes(c)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
+  const noFb = past.filter(c=>!c.feedback);
   let h = `<div class="page-title">${esc(teacher.name)} 선생님</div>
-  <div class="page-sub">오늘 수업 ${activeClasses(todayList).length}건${noFeedback.length?` · 피드백 밀림 ${noFeedback.length}건`:''}</div>`;
-  if (!teacher.meetLink) h += `<div class="notice-line"><span class="dot"></span><span><b style="color:#B4560E">내 미트 링크가 없습니다.</b> 관리자에게 등록을 부탁해 주세요.</span></div>`;
+  <div class="page-sub">${live.length?`열린 수업 ${live.length}`:'열린 수업 없음'}${noFb.length?` · 피드백 쓸 것 ${noFb.length}`:''}</div>`;
+  if (!teacher.meetLink) h += `<div class="notice-line"><b style="color:#B4560E">내 미트 링크가 없습니다.</b><span>관리자에게 등록을 부탁해 주세요.</span></div>`;
   h += noticeLine();
-  h += nextCard(next, false, next ? esc(getStudent(next.studentId).name)+' 학생'+(next.type==='interview'?' · 면접관 '+teacherNames(next):'') : '');
-  const restToday = todayList.filter(c=>c!==next);
-  h += `<div class="grid-main"><div class="stack">
-    ${restToday.length?`<div class="card"><div class="card-title">오늘 남은 수업</div>${restToday.map(row).join('')}</div>`:''}
-    ${upcoming.length?`<div class="card"><div class="card-title">다가오는 수업</div>${upcoming.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)} ${modeBadge(c)}</b></div></div>`).join('')}</div>`:''}
-  </div><div class="stack">
-    ${noFeedback.length?`<div class="card"><div class="card-title">피드백 쓸 수업 ${noFeedback.length}</div>
-      ${noFeedback.slice(0,6).map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)}</b></div><div class="a"><button class="btn btn-outline btn-sm" onclick="openFeedback('${c.id}')">쓰기</button></div></div>`).join('')}</div>`:''}
-    <div class="card"><div class="card-title">내 수업방</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${teacher.meetLink?`<a href="${esc(teacher.meetLink)}" target="_blank" class="btn btn-outline btn-sm">내 미트</a>`:''}<a href="${INTERVIEW_MEET}" target="_blank" class="btn btn-outline btn-sm">면접실 미트</a></div>
-      <div class="meta" style="margin-top:10px">1대1·보충은 내 미트, 3대1은 면접실 미트예요.</div></div>
-  </div></div>
-  ${timeGuideCard(mine)}`;
+  h += live.map(c=>openRow(c,false)).join('');
+  h += openPanel(false);
+  if (plan.length) h += `<div class="card"><div class="card-title">약속된 수업</div>${plan.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>`;
+  if (past.length) h += `<div class="card"><div class="card-title">지난 수업${noFb.length?` · 피드백 쓸 것 ${noFb.length}`:''}</div>${pastRows(past.slice(0,10), false)}</div>`;
+  h += timeGuideCard(mine);
   return h;
 }
 
@@ -1015,32 +1121,27 @@ function renderTeacher() {
 //  관리자 화면
 // ══════════════════════════════════════════
 function adminChecks() {
-  const tmr = activeClasses(CLASSES).filter(c=>c.datetime && c.datetime.startsWith(tomorrow()) && c.mode!=='offline');
-  const noLink = tmr.filter(c=>!usesRoomCall(c) && getMeetLink(c)==='#');
-  const late = activeClasses(CLASSES).filter(c=>!c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
-  const longBig = activeClasses(CLASSES).filter(c=>!isPast(c.datetime) && meetLimited(c) && classMinutes(c)>MEET_WARN_MIN);
+  const noLink = TEACHERS.filter(t=>!t.meetLink);
+  const late = activeClasses(CLASSES).filter(c=>c.status!=='open' && !c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
   const items = [];
-  if (noLink.length) items.push(`<div><span class="dot"></span>내일 수업 중 미트 링크 없는 수업 <b>${noLink.length}</b>건 · ${noLink.map(c=>fmtDate(c.datetime)+' '+esc(getTeacher((c.teacherIds||[])[0]).name)).join(', ')}</div>`);
+  if (noLink.length) items.push(`<div><span class="dot"></span>미트 링크 없는 선생님 <b>${noLink.length}</b>명 · ${noLink.map(t=>esc(t.name)).join(', ')}</div>`);
   if (late.length) items.push(`<div><span class="dot"></span>피드백이 3일 넘게 없는 수업 <b>${late.length}</b>건 · ${late.slice(0,4).map(c=>esc(getStudent(c.studentId).name)+'('+teacherNames(c)+')').join(', ')}${late.length>4?' 외':''}</div>`);
-  if (longBig.length) items.push(`<div><span class="dot"></span>3명 이상인데 50분 넘는 수업 <b>${longBig.length}</b>건</div>`);
   return {items, noLink, late};
 }
 function renderAdmin() {
-  const todayList = CLASSES.filter(c=>isToday(c.datetime)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const act = activeClasses(todayList);
-  const big = act.filter(c=>c.mode!=='offline' && peopleOf(c)>=3).length;
+  const act = activeClasses(CLASSES);
+  const live = act.filter(c=>isOpen(c) || (!c.status && canEnterNow(c)));
+  const plan = act.filter(c=>isScheduled(c) && !live.includes(c)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
   const chk = adminChecks();
-  const d = new Date();
   return `
-  <div class="head-row"><div><div class="page-title">오늘의 룸</div>
-    <div class="page-sub">${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일 · 수업 ${act.length}건${big?` · 3명 이상 ${big}건`:''}</div></div>
-    <button class="btn btn-primary" onclick="openClassModal()">+ 수업 넣기</button></div>
+  <div class="page-title">룸</div>
+  <div class="page-sub">${live.length?`지금 열린 수업 ${live.length}`:'지금 열린 수업 없음'}${plan.length?` · 약속 ${plan.length}`:''}</div>
   ${chk.items.length?`<div class="card section-gap"><div class="card-title">확인할 것</div><div class="todo">${chk.items.join('')}</div></div>`:''}
-  <div class="card section-gap"><div class="card-title">오늘 수업</div>
-    ${todayList.length ? todayList.map(c=>adminRow(c)).join('') : '<div class="meta">오늘은 수업이 없어요.</div>'}
-  </div>
+  ${live.length?`<div class="card section-gap"><div class="card-title">지금 열린 수업</div>${live.map(c=>adminRow(c)).join('')}</div>`:''}
+  ${plan.length?`<div class="card section-gap"><div class="card-title">약속된 수업</div>${plan.map(c=>adminRow(c,true)).join('')}</div>`:''}
+  <details class="admin-open"><summary>+ 수업 열기</summary>${openPanel(true)}</details>
   <div class="tab-bar">
-    <button class="tab active" id="tab-schedule" onclick="adminTab('schedule')">전체 수업</button>
+    <button class="tab active" id="tab-schedule" onclick="adminTab('schedule')">수업 기록</button>
     <button class="tab" id="tab-students" onclick="adminTab('students')">학생</button>
     <button class="tab" id="tab-teachers" onclick="adminTab('teachers')">선생님</button>
     <button class="tab" id="tab-notices" onclick="adminTab('notices')">공지</button>
@@ -1051,7 +1152,7 @@ function renderAdmin() {
 function adminRow(c, withDate) {
   const st = getStudent(c.studentId);
   const warn = c.mode!=='offline' && c.status!=='cancelled' && (!usesRoomCall(c) && getMeetLink(c)==='#' ? '미트 링크 없음' : (meetLimited(c) && classMinutes(c)>MEET_WARN_MIN ? '60분에 끊김 주의' : ''));
-  return `<div class="li tap${c.status==='cancelled'?' off':''}" role="button" tabindex="0" title="고치기" onclick="openClassModal('${c.id}')" onkeydown="if(event.key==='Enter')openClassModal('${c.id}')"><div class="d">${withDate?md(c)+' '+hm(c):hm(c)}</div>
+  return `<div class="li tap${c.status==='cancelled'?' off':''}" role="button" tabindex="0" title="고치기" onclick="openClassModal('${c.id}')" onkeydown="if(event.key==='Enter')openClassModal('${c.id}')"><div class="d">${withDate?md(c)+' '+hm(c):(isOpen(c)?'열림':hm(c))}</div>
     <div class="n"><b>${esc(st.name||'-')} · ${typeName(c)} ${modeBadge(c)}</b><small>${teacherNames(c)}${usesRoomCall(c)?' · 룸 화상':''}${meetLimited(c)?` · ${peopleOf(c)}명 ${classMinutes(c)}분`:''}${warn?` · <span style="color:#B4560E">${warn}</span>`:''}</small></div>
     <div class="a">${c.attendance?`<span class="badge ${c.attendance==='출석'?'badge-green':'badge-red'}">${esc(c.attendance)}</span>`:''}<span class="chev" aria-hidden="true">›</span></div></div>`;
 }
@@ -1069,13 +1170,10 @@ function adminTab(tab) {
 }
 
 function renderAdminSchedule() {
-  const up = [...CLASSES].filter(c=>!isPast(c.datetime) && !isToday(c.datetime)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const past = [...CLASSES].filter(c=>isPast(c.datetime) && !isToday(c.datetime)).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
-  const group = list => { let last='', h=''; list.forEach(c=>{ const day=c.datetime.slice(0,10); if(day!==last){ last=day; h+=`<div class="day">${day===tomorrow()?'내일 · ':''}${md(c)}</div>`; } h+=adminRow(c); }); return h; };
-  return `<div class="card">
-    <div class="card-title">앞으로 잡힌 수업</div>${up.length?group(up):'<div class="meta">오늘 뒤로 잡힌 수업이 없어요.</div>'}
-    ${past.length?`<details style="margin-top:16px"><summary style="cursor:pointer;color:#0067A8;font-size:14px;min-height:40px;display:flex;align-items:center">지난 수업 ${past.length}건 보기</summary>${group(past)}</details>`:''}
-  </div>`;
+  const past = [...CLASSES].filter(c=>!isOpen(c) && !isScheduled(c)).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
+  let last='', h='';
+  past.slice(0,60).forEach(c=>{ const day=c.datetime.slice(0,10); if(day!==last){ last=day; h+=`<div class="day">${md(c)}</div>`; } h+=adminRow(c); });
+  return `<div class="card">${h||'<div class="meta">아직 수업 기록이 없어요.</div>'}</div>`;
 }
 
 function renderAdminStudents() {
@@ -1336,7 +1434,7 @@ function openClassModal(classId) {
   }
   document.getElementById('f-place-wrap').style.display = document.getElementById('f-mode').value==='offline'?'':'none';
   document.getElementById('f-repeat').checked = false;
-  document.getElementById('f-repeat-wrap').style.display = classId ? 'none' : '';
+  document.getElementById('f-repeat-wrap').style.display = 'none';
   document.getElementById('f-conflict').textContent = '';
   document.getElementById('f-teachers-check').onchange = timeNote;
   const ec = classId && CLASSES.find(x=>x.id===classId);
@@ -1446,6 +1544,7 @@ function showEnterBanner(role) {
   const m = location.hash.match(/^#(?:class=([\w-]+)|next)$/);
   if (!m || !role) return;
   enterShown = true;
+  if (!m[1]) return; // #next는 첫 화면이 이미 열린 수업을 크게 보여 줌
   let mine = activeClasses(CLASSES);
   if (role==='student') { const s=STUDENTS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>s && c.studentId===s.id); }
   else if (role==='teacher') { const t=TEACHERS.find(x=>x.email===currentUser.email); mine = mine.filter(c=>t && (c.teacherIds||[]).includes(t.id)); }
@@ -1509,6 +1608,8 @@ function openFeedback(classId) {
   document.getElementById('feedback-class-info').textContent = fmtFull(c.datetime)+' · '+s.name+' '+(c.type==='interview'?'[3대1 면접]':'[1대1 수업]');
   document.getElementById('f-feedback').value = c.feedback||'';
   document.getElementById('f-attend').value = c.attendance||'출석';
+  document.querySelector('#modal-feedback .modal-title').textContent = (closingId===classId || c.status==='open') ? '수업 끝내기' : '피드백';
+  document.querySelector('#modal-feedback .btn-primary').textContent = (closingId===classId || c.status==='open') ? '끝내고 저장' : '저장';
   document.getElementById('modal-feedback').style.display='flex';
 }
 
@@ -1517,8 +1618,11 @@ function saveFeedback() {
   if (c) {
     c.feedback=document.getElementById('f-feedback').value;
     c.attendance=document.getElementById('f-attend').value;
-    saveFeedbackToFirestore(c.id, c.feedback, c.attendance).catch(console.error);
+    const extra = {};
+    if (closingId===c.id || c.status==='open') { c.status='done'; extra.status='done'; }
+    saveFeedbackToFirestore(c.id, c.feedback, c.attendance, extra).catch(console.error);
   }
+  closingId = null;
   closeModal('modal-feedback');
   renderPage(currentViewRole || getRole());
 }
@@ -1631,9 +1735,9 @@ async function deleteTeacherFromFirestore(id) {
   syncMembers().catch(console.error);
 }
 
-async function saveFeedbackToFirestore(classId, feedback, attendance) {
+async function saveFeedbackToFirestore(classId, feedback, attendance, extra) {
   const { doc, updateDoc } = window._firestoreOps;
-  await updateDoc(doc(window._db, 'classes', classId), { feedback, attendance });
+  await updateDoc(doc(window._db, 'classes', classId), { feedback, attendance, ...(extra||{}) });
 }
 
 async function saveNoticeToFirestore(notice) {
