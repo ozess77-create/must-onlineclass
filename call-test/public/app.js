@@ -9,6 +9,7 @@ const SAMPLE_Q = {
   interview: ['우리 학교에 지원한 이유를 말해 보세요.', '가장 깊이 탐구한 주제와 그 과정을 설명해 보세요.', '의견이 달랐던 친구와 어떻게 풀었나요?', '최근에 읽은 책에서 동의하지 않는 부분이 있었나요?'],
   other: ['지난 시간에 고치기로 한 부분을 읽어 보세요.', '이 문단에서 가장 하고 싶은 말은 무엇인가요?'],
 };
+const phoneUA = /Android|iPhone|iPad/i.test(navigator.userAgent);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const isMeet = u => /^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i.test(u || '');
 
@@ -16,7 +17,7 @@ const isMeet = u => /^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i.test(u || '');
 const P = new URLSearchParams(location.hash.slice(1));
 const pass = P.get('v') || '';
 const T = (() => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(pass.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return null; } })();
-const room = T?.r || null, kind = KIND[T?.k] ? T.k : '1on1', mins = T?.d || 60, guest = !!T?.g;
+const room = T?.r || null, kind = KIND[T?.k] ? T.k : '1on1', mins = T?.d || 0, guest = !!T?.g;
 const role = ['t', 'm'].includes(T?.w) ? T.w : 's';
 const meet = isMeet(T?.m) ? T.m : '';
 const noun = kind === 'meeting' ? '회의' : kind === 'interview' ? '면접' : '수업';
@@ -30,28 +31,36 @@ async function copy(text, btn) {
 }
 document.querySelectorAll('.meetLink').forEach(a => { if (meet) { a.href = meet; a.hidden = false; } });
 
-/* ── 1. 수업방 만들기 ── */
+/* 휴대폰은 카톡 등을 고르는 창을 열고, PC 는 복사한다 */
+async function send(url, btn) {
+  if (phoneUA && navigator.share) { try { await navigator.share({ url }); } catch (e) { if (e.name !== 'AbortError') copy(url, btn); } } else copy(url, btn);
+}
+
+/* ── 1. 수업방 열기 ── */
 function home() {
   show('home');
   let made = null;
   $('meet').value = store.get('call_meet') || '';
-  document.querySelectorAll('[name=kind]').forEach(r => r.onchange = () => $('mins').value = r.value === 'interview' ? '50' : '60');
+  $('codeBox').hidden = !!store.get('call_staff');
+  document.querySelectorAll('[name=kind]').forEach(r => r.onchange = () => $('mins').value = r.value === 'interview' ? '50' : '0');
   const link = w => `${location.origin}/#v=${made.links[w]}`;
   $('make').noValidate = true;
   $('make').onsubmit = async e => {
     e.preventDefault();
     const m = $('meet').value.trim().replace(/[?#].*$/, ''), err = t => { $('makeErr').textContent = t; }, b = $('make').querySelector('.main');
-    if (m && !isMeet(m)) { err('미트 주소는 https://meet.google.com/ 으로 시작해야 해요.'); $('meet').focus(); return; }
-    if (!$('code').value) { err('직원 암호를 적어 주세요.'); $('code').focus(); return; }
+    if (m && !isMeet(m)) { err('미트 주소는 https://meet.google.com/ 으로 시작해야 해요.'); $('more').open = true; $('meet').focus(); return; }
+    if (!$('codeBox').hidden && !$('code').value) { err('직원 암호를 적어 주세요.'); $('code').focus(); return; }
     err(''); store.set('call_meet', m); b.disabled = true;
     const k = document.querySelector('[name=kind]:checked').value;
-    const r = await fetch('/api/links', { method: 'POST', body: JSON.stringify({ code: $('code').value, k, d: $('mins').value, days: $('days').value, m }) }).catch(() => null);
+    const r = await fetch('/api/links', { method: 'POST', body: JSON.stringify({ code: $('code').value, staff: store.get('call_staff') || '', k, d: $('mins').value, days: $('days').value, m }) }).catch(() => null);
     const j = await r?.json().catch(() => null); b.disabled = false;
     if (!j?.links) {
-      err(j?.error === 'code' ? '직원 암호가 맞지 않아요.' : j?.error === 'wait' ? '여러 번 틀려 잠시 막았어요. 10분 뒤에 다시 해 주세요.'
-        : j?.error === 'setup' ? `아직 넣지 않은 설정값이 있어요: ${j.missing.join(', ')}` : '수업방을 만들지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.');
+      if (j?.error === 'ask') { store.set('call_staff', ''); $('codeBox').hidden = false; $('code').focus(); }
+      err(j?.error === 'ask' ? '직원 암호를 다시 적어 주세요.' : j?.error === 'code' ? '직원 암호가 맞지 않아요.' : j?.error === 'wait' ? '여러 번 틀려 잠시 막았어요. 10분 뒤에 다시 해 주세요.'
+        : j?.error === 'setup' ? `아직 넣지 않은 설정값이 있어요: ${j.missing.join(', ')}` : '수업방을 열지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.');
       return;
     }
+    store.set('call_staff', j.staff); $('code').value = ''; $('codeBox').hidden = true;
     made = j;
     const mt = k === 'meeting', iv = k === 'interview';
     $('tName').textContent = mt ? '참석자 링크' : iv ? '면접관 링크' : '선생님 링크';
@@ -62,7 +71,8 @@ function home() {
     $('goTeacher').textContent = mt ? '회의 들어가기' : iv ? '면접관으로 들어가기' : '선생님으로 들어가기';
     $('make').hidden = true; $('links').hidden = false;
   };
-  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(link(b.dataset.copy), b));
+  if (phoneUA && navigator.share) document.querySelectorAll('[data-copy]').forEach(b => { b.textContent = '보내기'; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => send(link(b.dataset.copy), b));
   $('goTeacher').onclick = () => { location.href = link('t'); };
   $('again').onclick = () => { $('make').hidden = false; $('links').hidden = true; };
 }
@@ -137,7 +147,7 @@ function ready() {
   show('ready');
   $('rRole').textContent = role === 'm' ? '회의에 들어갑니다' : role === 't' ? (kind === 'interview' ? '면접관으로 들어갑니다' : '선생님으로 들어갑니다') : '학생으로 들어갑니다';
   $('join').textContent = enterText;
-  $('rKind').textContent = `${KIND[kind]} ${mins}분`;
+  $('rKind').textContent = KIND[kind] + (mins ? ` ${mins}분` : '');
   $('name').value = (P.get('n') || '').slice(0, 12) || store.get('call_name_' + role) || '';
   const ua = navigator.userAgent;
   if (/KAKAOTALK/i.test(ua)) {   // 카톡 안 브라우저는 카메라가 막히는 기기가 있어 기본 브라우저로 연다
@@ -464,8 +474,8 @@ function draw() {
 }
 function drawQ() { const q = myQuestion || question; $('qShow').hidden = !q; $('qShow').textContent = q || ''; drawList(); }
 function clock() {
-  const left = Math.ceil(mins - (Date.now() - startAt) / 60000), el = $('cTime');
-  const txt = !startAt ? `${mins}분 ${noun}` : left > 0 ? `${left}분 남음` : left === 0 ? '마칠 시간이에요' : `${-left}분 지남`;
+  const gone = startAt ? Math.floor((Date.now() - startAt) / 60000) : 0, left = mins ? Math.ceil(mins - (Date.now() - startAt) / 60000) : 99, el = $('cTime');
+  const txt = !startAt ? (mins ? `${mins}분 ${noun}` : '') : !mins ? `${gone}분째` : left > 0 ? `${left}분 남음` : left === 0 ? '마칠 시간이에요' : `${-left}분 지남`;
   if (el.textContent !== txt) el.textContent = txt;
   el.className = startAt && left <= 5 ? 'soon' : '';
 }
@@ -571,7 +581,7 @@ async function toggleScreen() {
   } catch {}
 }
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
-let hidAt = 0; const phoneUA = /Android|iPhone|iPad/i.test(navigator.userAgent);
+let hidAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hidAt = Date.now(); return; }
   if (!inCall) return;
@@ -645,4 +655,6 @@ function leave(head, sub) {
 $('rejoin').onclick = () => location.reload();
 
 window.__call = { peers, net, local, hub, get sess() { return sess; }, size, restart };   // 시험 점검용
-if (room) ready(); else home();
+if (room) ready();
+else if (pass) { show('end'); [$('eTitle').textContent, $('eSub').textContent] = NO.link; $('eMore').hidden = $('rejoin').hidden = true; }   // 잘린 링크
+else home();

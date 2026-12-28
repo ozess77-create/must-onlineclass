@@ -126,3 +126,4 @@ dialog div{display:flex;gap:8px;margin-top:20px}dialog .btn{flex:1;width:auto;mi
   #tiles[data-l^="big"]~#qShow{top:auto;bottom:calc(25% + 48px)}
 }
 @media(max-height:480px){.bar{padding:4px 14px}.ctl{padding:4px}.ctl button{min-height:46px}.ctl span{display:none}.self{width:110px}}
+#more{margin-bottom:20px}#more summary{min-height:44px;display:flex;align-items:center;color:#0067A8;font-size:15px;cursor:pointer}#more summary::after{content:'▾';margin-left:6px}#more[open] summary::after{content:'▴'}#more[open] summary{margin-bottom:8px}

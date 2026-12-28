@@ -45,7 +45,7 @@ export default {
     if (url.pathname === '/ws' && req.headers.get('Upgrade') === 'websocket') {
       if (missing.length) return json({ error: 'setup' }, 503);
       const pass = await readToken(env, url.searchParams.get('v'));
-      if (!pass) return refuse('link');
+      if (!pass?.r) return refuse('link');
       if (pass.e < Date.now()) return refuse('expired');
       const h = new Headers(req.headers); h.set('x-pass', b64(enc.encode(JSON.stringify(pass))));
       return env.ROOMS.get(env.ROOMS.idFromName(pass.r)).fetch(new Request(req, { headers: h }));
@@ -63,18 +63,25 @@ function refuse(why) {
 async function links(req, env) {
   const meter = env.METER.get(env.METER.idFromName('all')), ip = req.headers.get('CF-Connecting-IP') || '';
   const q = await req.json().catch(() => ({}));
-  if (!await meter.mayTry(ip)) return json({ error: 'wait' }, 429);
-  if (!await sameText(String(q.code || ''), env.STAFF_CODE)) { await meter.wrong(ip); return json({ error: 'code' }, 403); }
+  // 한 번 맞게 넣은 기기는 30일 동안 다시 묻지 않는다. 암호 대신 서명된 표만 기기에 남는다.
+  const known = q.staff ? await readToken(env, q.staff) : null;
+  let staff = known?.staff && known.e > Date.now() ? q.staff : '';
+  if (!staff) {
+    if (!q.code) return json({ error: 'ask' }, 401);
+    if (!await meter.mayTry(ip)) return json({ error: 'wait' }, 429);
+    if (!await sameText(String(q.code), env.STAFF_CODE)) { await meter.wrong(ip); return json({ error: 'code' }, 403); }
+    staff = await makeToken(env, { staff: 1, e: Date.now() + 30 * 86400e3 });
+  }
   const k = KINDS.includes(q.k) ? q.k : '1on1', m = isMeet(q.m || '') ? q.m : '';
   const base = {
     r: b64(crypto.getRandomValues(new Uint8Array(16))), k, m,
-    d: Math.min(180, Math.max(10, parseInt(q.d, 10) || 60)),
+    d: Math.min(180, Math.max(0, parseInt(q.d, 10) || 0)),   // 0 은 시간을 정하지 않은 수업
     e: Date.now() + Math.min(14, Math.max(1, parseInt(q.days, 10) || 1)) * 86400e3,
   };
   const who = k === 'meeting' ? { t: { w: 'm' } } : { t: { w: 't' }, s: { w: 's' }, ...(k === 'interview' ? { g: { w: 't', g: 1 } } : {}) };
   const out = {};
   for (const [n, v] of Object.entries(who)) out[n] = await makeToken(env, { ...base, ...v });
-  return json({ links: out, until: base.e, ...await meter.usage() });
+  return json({ links: out, staff, until: base.e, ...await meter.usage() });
 }
 
 /* 한 달 사용량. 무료분을 넘기 전에 스스로 멈춘다. 암호를 여러 번 틀린 곳도 잠시 막는다. */
