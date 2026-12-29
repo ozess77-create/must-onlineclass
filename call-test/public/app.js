@@ -21,6 +21,7 @@ const room = T?.r || null, kind = KIND[T?.k] ? T.k : '1on1', mins = T?.d || 0, g
 const role = ['t', 'm'].includes(T?.w) ? T.w : 's';
 const meet = isMeet(T?.m) ? T.m : '';
 const noun = kind === 'meeting' ? '회의' : kind === 'interview' ? '면접' : '수업';
+document.querySelector('.trial').hidden = !!T;   // 학생과 외부 면접관에게는 '직원 시험판'을 보이지 않는다
 addEventListener('hashchange', () => location.reload());
 
 function show(id) { for (const k of ['home', 'ready', 'call', 'end']) $(k).hidden = k !== id; $('top').hidden = id === 'call'; scrollTo(0, 0); }
@@ -179,6 +180,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const NO = {
   full: ['자리가 모두 찼어요', `${noun}방에 들어올 수 있는 사람이 모두 들어와 있어요.`],
+  hold: ['학생 자리를 비워 두었어요', '선생님은 세 명까지 들어올 수 있어요.'],
   link: ['열 수 없는 링크예요', '받은 링크를 처음부터 끝까지 다시 복사해서 열어 주세요.'],
   expired: ['기한이 지난 링크예요', '선생님께 새 링크를 받아 주세요.'],
   denied: ['들어갈 수 없어요', '담당 선생님께 확인해 주세요.'],
@@ -260,7 +262,13 @@ function onRoom(m) {
   for (const p of [...peers.values()]) if (!seen.has(p.id)) drop(p);
   tune(); draw(); warn(); sync();
 }
-function drop(p) { peers.delete(p.id); if (p.log) p.log.out = new Date(); p.el.remove(); p.scr?.remove(); }
+function drop(p) {
+  peers.delete(p.id); if (p.log) p.log.out = new Date(); p.el.remove(); p.scr?.remove();
+  if (!peers.size && p.ever) {   // 끝나서 나간 것인지 끊긴 것인지 알 수 없으니 둘 다 알려 준다
+    $('waitMsg').textContent = role === 's' ? '선생님이 나갔어요' : `${p.info.name}님이 나갔거나 끊겼어요`;
+    $('waitSub').textContent = role === 's' ? `${noun}이 끝났으면 나가기를 눌러 주세요. 끊긴 거라면 저절로 다시 이어져요.`.replace('회의이', '회의가') : '끊긴 거라면 돌아오는 대로 저절로 다시 이어져요.';
+  }
+}
 
 /* Cloudflare 와의 연결은 둘. up 으로 내 것을 보내고 dn 으로 다른 사람 것을 받는다. 일은 한 줄로 세워 차례로 한다.
    끊기면 고쳐 쓰지 않고 새로 만든다. */
@@ -481,7 +489,7 @@ function draw() {
   $('wait').hidden = n > 0;
   requestAnimationFrame(refit);
 }
-function drawQ() { const q = myQuestion || question; $('qShow').hidden = !q; $('qShow').textContent = q || ''; drawList(); }
+function drawQ() { const q = myQuestion || question; $('qShow').hidden = !q || (role === 't' && !$('panel').hidden && qs.includes(q)); $('qShow').textContent = q || ''; drawList(); }
 function clock() {
   const gone = startAt ? Math.floor((Date.now() - startAt) / 60000) : 0, left = mins ? Math.ceil(mins - (Date.now() - startAt) / 60000) : 99, el = $('cTime');
   const txt = !startAt ? (mins ? `${mins}분 ${noun}` : '') : !mins ? `${gone}분째` : left > 0 ? `${left}분 남음` : left === 0 ? '마칠 시간이에요' : `${-left}분 지남`;
@@ -612,7 +620,7 @@ function drawList() {
     r.append(s, b); return r;
   }));
 }
-const panel = on => { $('panel').hidden = !on; $('bPan').classList.toggle('on', on); requestAnimationFrame(refit); };
+const panel = on => { $('panel').hidden = !on; $('bPan').classList.toggle('on', on); drawQ(); requestAnimationFrame(refit); };
 
 function callUI() {
   $('cTitle').textContent = KIND[kind];

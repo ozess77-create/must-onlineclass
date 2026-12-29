@@ -158,7 +158,7 @@ export class Room extends DurableObject {
       const [key, o] = Object.entries(this.seats).find(([, x]) => x.id === m.id && !x.ok) || [];
       if (!o) return;
       if (!m.yes) { this.to(x => x === o, { t: 'no', why: 'denied' }); return this.remove(key); }
-      if (this.count() >= this.max) return this.send(ws, { t: 'note', why: 'full' });
+      if (this.full(o.w)) return this.send(ws, { t: 'note', why: 'full' });
       o.ok = true; this.begin();
     } else if (m.t === 'use') {
       const n = Math.min(5e8, Math.max(0, Number(m.b) || 0));   // 30초에 500MB 를 넘는 값은 믿지 않는다
@@ -171,6 +171,8 @@ export class Room extends DurableObject {
 
   count() { return Object.values(this.seats).filter(s => s.ok).length; }
   get max() { return this.k === 'meeting' ? 8 : 4; }
+  /* 학생이 아직 없으면 마지막 한 자리는 학생 것으로 비워 둔다. 면접관이 먼저 다 차서 학생이 못 들어오는 일을 막는다. */
+  full(w) { const ok = Object.values(this.seats).filter(s => s.ok); return ok.length >= this.max - (this.k !== 'meeting' && w !== 's' && !ok.some(s => s.w === 's') ? 1 : 0); }
   begin() { if (!this.start && this.count() > 1) this.start = Date.now(); }
 
   async hello(ws, at, m) {
@@ -182,13 +184,13 @@ export class Room extends DurableObject {
     if (s && (s.w !== pass.w || !!s.g !== !!pass.g)) { delete this.seats[key]; s = null; }
     const guest = !!pass.g, name = String(m.name || '').trim().slice(0, 12) || '이름 없음';
     if (!s) {   // 창이 꺼져 새 창으로 다시 들어온 사람: 비어 있는 자기 자리(방이 찼으면 같은 이름의 자리)를 바로 이어받는다
-      const old = Object.entries(this.seats).find(([, o]) => o.w === pass.w && !!o.g === guest && o.name === name && (!o.on || (!guest && this.count() >= this.max)));
+      const old = Object.entries(this.seats).find(([, o]) => o.w === pass.w && !!o.g === guest && o.name === name && (!o.on || (!guest && this.full(pass.w))));
       if (old) {
         for (const o of this.socks()) if (o.key === old[0]) { o.ws.serializeAttachment({}); o.ws.close(1000, 'moved'); }
         delete this.seats[old[0]]; if (this.q?.by === old[1].id) this.q = null;
       }
     }
-    if (!s && !guest && this.count() >= this.max) return no('full');
+    if (!s && !guest && this.full(pass.w)) return no(this.count() >= this.max ? 'full' : 'hold');
     if (!s && Object.keys(this.seats).length >= this.max + 4) return no('full');
     for (const o of this.socks()) if (o.key === key) { o.ws.serializeAttachment({}); o.ws.close(1000, 'moved'); }
     s = this.seats[key] = s || { id: b64(crypto.getRandomValues(new Uint8Array(6))), w: pass.w, g: guest, ok: !guest, sid: '', pubs: {}, st: { mic: true, cam: true } };
