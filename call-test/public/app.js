@@ -36,6 +36,15 @@ async function send(url, btn) {
   if (phoneUA && navigator.share) { try { await navigator.share({ url }); } catch (e) { if (e.name !== 'AbortError') copy(url, btn); } } else copy(url, btn);
 }
 
+/* 수업 화면 안에서 링크 보내기. 아직 아무도 없을 때는 가운데에, 그 뒤에는 '초대' 단추에 둔다. */
+function invite(links) {
+  const label = phoneUA && navigator.share ? '보내기' : '복사', names = [['s', '학생 링크'], ['g', '외부 면접관 링크'], ['t', kind === 'meeting' ? '참석자 링크' : kind === 'interview' ? '면접관 링크' : '선생님 링크']].filter(([k]) => links[k]);
+  const url = k => `${location.origin}/#v=${links[k]}`, btn = (c, text, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = text; b.onclick = () => send(url(k), b); return b; };
+  $('invRows').replaceChildren(...names.map(([k, t]) => { const r = div('row'), b = document.createElement('b'); b.textContent = t; r.append(b, btn('btn line', label, k)); return r; }));
+  $('waitInv').replaceChildren(...names.slice(0, names.length > 1 ? names.length - 1 : 1).map(([k, t], i) => btn(i ? 'btn line' : 'btn main', `${t} ${label}`, k)));
+  $('bInv').hidden = false; $('bInv').onclick = () => $('inv').showModal(); $('invClose').onclick = () => $('inv').close();
+}
+
 /* ── 1. 수업방 열기 ── */
 function home() {
   show('home');
@@ -226,7 +235,7 @@ function enter() {
 }
 function onHub(m) {
   if (m.t === 'welcome') {
-    hub.on = true; hub.tries = 0; hub.ice = m.ice; $('readyErr').textContent = '';
+    hub.on = true; hub.tries = 0; hub.ice = m.ice; if (m.links) invite(m.links); $('readyErr').textContent = '';
     sendState(); if (inCall && !m.keep) restart();
   } else if (m.t === 'hold') $('join').textContent = m.host ? '선생님이 확인하면 들어가요' : '선생님이 오면 확인해 드려요';
   else if (m.t === 'room') { if (!inCall) enter(); me.id = m.me; onRoom(m); if (!sess) restart(); }
@@ -607,7 +616,7 @@ const panel = on => { $('panel').hidden = !on; $('bPan').classList.toggle('on', 
 function callUI() {
   $('cTitle').textContent = KIND[kind];
   $('waitMsg').textContent = role !== 's' ? '아직 아무도 없어요' : '선생님을 기다리고 있어요';
-  $('waitSub').textContent = role !== 's' ? '상대가 들어오면 바로 얼굴이 보여요.' : '선생님이 들어오면 바로 시작돼요.';
+  $('waitSub').textContent = role !== 's' && !guest ? '링크를 보내세요. 들어오면 바로 얼굴이 보여요.' : '선생님이 들어오면 바로 시작돼요.';
   $('bScr').hidden = !navigator.mediaDevices.getDisplayMedia || phoneUA;
   $('bPan').hidden = role !== 't'; $('bMeet').hidden = !meet;
   if (role === 't') {
@@ -636,7 +645,7 @@ function leave(head, sub) {
   hub.want = hub.on = false; making++; const w = hub.ws; setTimeout(() => w?.close(), 300);
   closeSess(sess); sess = null; peers.clear(); waiting = []; $('tiles').replaceChildren(); $('alert').hidden = true; alertKey = '';
   for (const k of ['audio', 'video', 'screen']) { local[k]?.stop(); local[k] = null; }
-  wake?.release?.(); wake = null; $('dlg').close();
+  wake?.release?.(); wake = null; $('dlg').close(); $('inv').close();
   $('eTitle').textContent = head || noun + '에서 나왔어요';
   $('eSub').textContent = sub || (role !== 's' ? `${long}분 동안 있었어요.` : '수고했어요. 끊겨서 나왔다면 다시 들어가면 됩니다.');
   $('eLogBox').hidden = role === 's';

@@ -78,10 +78,15 @@ async function links(req, env) {
     d: Math.min(180, Math.max(0, parseInt(q.d, 10) || 0)),   // 0 은 시간을 정하지 않은 수업
     e: Date.now() + Math.min(14, Math.max(1, parseInt(q.days, 10) || 1)) * 86400e3,
   };
+  return json({ links: await roomLinks(env, base), staff, until: base.e, ...await meter.usage() });
+}
+
+/* 한 방의 링크 모음. t 선생님(회의는 참석자), s 학생, g 외부 면접관 */
+async function roomLinks(env, { r, k, m, d, e }) {
   const who = k === 'meeting' ? { t: { w: 'm' } } : { t: { w: 't' }, s: { w: 's' }, ...(k === 'interview' ? { g: { w: 't', g: 1 } } : {}) };
   const out = {};
-  for (const [n, v] of Object.entries(who)) out[n] = await makeToken(env, { ...base, ...v });
-  return json({ links: out, staff, until: base.e, ...await meter.usage() });
+  for (const [n, v] of Object.entries(who)) out[n] = await makeToken(env, { r, k, m, d, e, ...v });
+  return out;
 }
 
 /* 한 달 사용량. 무료분을 넘기 전에 스스로 멈춘다. 암호를 여러 번 틀린 곳도 잠시 막는다. */
@@ -186,7 +191,7 @@ export class Room extends DurableObject {
     ws.serializeAttachment({ pass, key });
     this.born = this.born || Date.now(); this.begin();
     await this.save(); await this.wake();
-    this.send(ws, { t: 'welcome', keep: !!s.sid, ice: await this.ice() });
+    this.send(ws, { t: 'welcome', keep: !!s.sid, ice: await this.ice(), links: pass.w === 's' || guest ? null : await roomLinks(this.env, pass) });   // 링크는 우리 직원에게만
     this.tell();
   }
 
