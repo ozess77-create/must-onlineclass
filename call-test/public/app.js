@@ -502,6 +502,7 @@ function warn() {
   else if (meetAsked) [k, msg, btn, act] = ['meet', `${meetAsked}님이 구글 미트로 옮기자고 해요.`, '미트 열기', goMeet];
   else if (waiting.length) { const w = waiting[0]; [k, msg, btn, act, no] = ['door' + w.id, `${w.name}님이 들어오려고 해요.`, '들여보내기', () => tell({ t: 'admit', id: w.id, yes: true }), () => tell({ t: 'admit', id: w.id })]; }
   else if (local.audio?.readyState === 'ended') [k, msg, btn, act] = ['mic', '마이크가 꺼졌어요. 상대가 듣지 못해요.', '다시 켜기', () => fixMedia(true)];
+  else if (local.cam && local.video?.readyState === 'ended') [k, msg, btn, act] = ['cam', '카메라가 꺼졌어요. 상대에게 내 얼굴이 안 보여요.', '다시 켜기', () => fixMedia()];
   else if (cut || bad) { const who = cut ? '연결이 끊겨 다시 잇고 있어요.' : `${bad.info.name}님의 연결이 끊겼어요.`; [k, msg, btn, act] = meet ? ['bad', who, '미트로 옮기기', role === 's' || guest ? goMeet : callMeet] : ['bad', who, '다시 잇기', () => restart()]; }
   else if (weak >= 3 && local.cam && !hideWeak) [k, msg, btn, act] = ['weak', '인터넷이 약해요. 카메라를 끄면 소리가 더 잘 들려요.', '카메라 끄기', () => { hideWeak = true; toggleCam(); }];
   const key = k + (msg || ''); if (key === alertKey) return; alertKey = key;

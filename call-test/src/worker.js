@@ -180,11 +180,17 @@ export class Room extends DurableObject {
     let s = this.seats[key];
     if (!s && !(await this.meter().usage()).open) return no('over');
     if (s && (s.w !== pass.w || !!s.g !== !!pass.g)) { delete this.seats[key]; s = null; }
-    const guest = !!pass.g;
+    const guest = !!pass.g, name = String(m.name || '').trim().slice(0, 12) || '이름 없음';
+    if (!s) {   // 창이 꺼져 새 창으로 다시 들어온 사람: 비어 있는 자기 자리(방이 찼으면 같은 이름의 자리)를 바로 이어받는다
+      const old = Object.entries(this.seats).find(([, o]) => o.w === pass.w && !!o.g === guest && o.name === name && (!o.on || (!guest && this.count() >= this.max)));
+      if (old) {
+        for (const o of this.socks()) if (o.key === old[0]) { o.ws.serializeAttachment({}); o.ws.close(1000, 'moved'); }
+        delete this.seats[old[0]]; if (this.q?.by === old[1].id) this.q = null;
+      }
+    }
     if (!s && !guest && this.count() >= this.max) return no('full');
     if (!s && Object.keys(this.seats).length >= this.max + 4) return no('full');
     for (const o of this.socks()) if (o.key === key) { o.ws.serializeAttachment({}); o.ws.close(1000, 'moved'); }
-    const name = String(m.name || '').trim().slice(0, 12) || '이름 없음';
     s = this.seats[key] = s || { id: b64(crypto.getRandomValues(new Uint8Array(6))), w: pass.w, g: guest, ok: !guest, sid: '', pubs: {}, st: { mic: true, cam: true } };
     Object.assign(s, { name, on: true, off: 0 });
     if (m.sid !== s.sid) { s.sid = ''; s.pubs = {}; }   // 새로고침: 전에 보내던 영상은 끝났다
