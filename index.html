@@ -412,7 +412,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
     import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, where, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+    import { getFirestore, collection, doc, setDoc, getDocFromServer, getDocsFromServer, updateDoc, deleteDoc, query, where, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
     // ══ Firebase 설정값 ══
     const firebaseConfig = {
@@ -436,14 +436,13 @@
     window._signInWithPopup = signInWithPopup;
     window._signOut = signOut;
     window._onAuthStateChanged = onAuthStateChanged;
-    window._firestoreOps = { collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, where, orderBy };
+    window._firestoreOps = { collection, doc, setDoc, getDoc: getDocFromServer, getDocs: getDocsFromServer, updateDoc, deleteDoc, query, where, orderBy };
 
     // 로그인 상태 감지
     onAuthStateChanged(auth, async (user) => {
       if (user) {
-        currentUser = { name: user.displayName, email: user.email };
-        await loadAllData();
-        initApp();
+        currentUser = { name: user.displayName, email: String(user.email||'').trim().toLowerCase() };
+        await startApp();
       } else {
         document.getElementById('login-screen').style.display = 'flex';
         document.getElementById('app').style.display = 'none';
@@ -702,7 +701,11 @@ let selectedType = '1on1';
 
 let currentViewRole = null; // 현재 보고 있는 역할 (admin/teacher/student)
 
+const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
+function openOutside() { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
+if (inKakao) openOutside();
 async function login() {
+  if (inKakao) { openOutside(); return; }
   try {
     document.getElementById('login-loading').style.display = 'block';
     document.querySelectorAll('.btn-google').forEach(b=>b.style.display='none');
@@ -736,6 +739,19 @@ function isAlsoTeacher() {
   return ADMINS.includes(currentUser.email) && TEACHERS.find(t => t.email === currentUser.email);
 }
 
+// 자료를 다 읽었을 때만 화면을 연다. 못 읽었으면 '권한 없음' 대신 다시 불러오기를 보여 준다
+async function startApp() {
+  try { await loadAllData(); }
+  catch(e) {
+    console.error('데이터 로드 오류:', e);
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('app-body').innerHTML = `<div class="quiet">자료를 불러오지 못했어요.<br>인터넷을 확인하고 다시 눌러 주세요.</div>
+      <button class="btn btn-primary btn-big" id="btn-reload" onclick="this.disabled=true;startApp()">다시 불러오기</button>`;
+    return;
+  }
+  initApp();
+}
 function initApp() {
   const role = getRole();
   currentViewRole = role;
@@ -880,6 +896,8 @@ function canEnterNow(cls) { if (isOpen(cls)) return true; if (cls.status==='done
 const OPEN_KEEP_MIN = 240;
 function isOpen(c) { return c.status==='open' && minutesToStart(c) > -OPEN_KEEP_MIN; }
 function nowLocal() { const d=new Date(); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+// 끝내기를 안 누르고 4시간이 지난 수업: 지난 수업으로 옮겨 피드백을 쓸 수 있게 함
+function isLeftOpen(c) { return c.status==='open' && !isOpen(c); }
 function isScheduled(c) { return !c.status && !isPast(c.datetime); }
 function enterBtn(cls, label, forStudent) {
   if (cls.status==='cancelled') return '<span class="wait-chip">취소된 수업</span>';
@@ -1006,13 +1024,34 @@ function openPanel(asAdmin) {
     <button type="button" class="btn-ghost" id="o-later" onclick="toggleLater()">시간 정해서 약속 잡기</button>
   </div>`;
 }
-function setOpenType(v) { openType = v; renderPage(currentViewRole); }
+function setOpenType(v) {
+  openType = v;
+  document.querySelectorAll('#open-box .seg button').forEach((b,i)=>{ const on = ['1on1','makeup','interview'][i]===v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  document.getElementById('o-panel').hidden = v!=='interview';
+}
+// 화면이 새로 그려져도 고르던 것은 남긴다
+function keepOpenBox() {
+  const box = document.getElementById('open-box'); if (!box) return () => {};
+  const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const k = { s:val('o-student'), t:val('o-teacher'), w:val('o-when'), later:!document.getElementById('o-when-wrap').hidden,
+    withs:[...document.querySelectorAll('.o-with:checked')].map(x=>x.value), open:!!(box.closest('details')||{}).open };
+  return () => {
+    const nb = document.getElementById('open-box'); if (!nb) return;
+    const set = (id, v) => { const e = document.getElementById(id); if (e && v && (e.tagName!=='SELECT' || [...e.options].some(o=>o.value===v))) e.value = v; };
+    set('o-student', k.s); set('o-teacher', k.t); set('o-when', k.w);
+    document.querySelectorAll('.o-with').forEach(x=>{ x.checked = k.withs.includes(x.value); });
+    if (k.later) toggleLater();
+    const d = nb.closest('details'); if (d) d.open = k.open;
+  };
+}
 function toggleLater() {
   const w = document.getElementById('o-when-wrap'); w.hidden = !w.hidden;
   document.getElementById('o-go').textContent = w.hidden ? '수업 열기' : '약속 잡기';
   document.getElementById('o-later').textContent = w.hidden ? '시간 정해서 약속 잡기' : '지금 열기로 돌아가기';
 }
+let opening = false;
 async function openNow() {
+  if (opening) return;
   const me = myTeacher();
   const studentId = document.getElementById('o-student').value;
   const tSel = document.getElementById('o-teacher');
@@ -1023,10 +1062,16 @@ async function openNow() {
   const later = !document.getElementById('o-when-wrap').hidden;
   const when = later ? document.getElementById('o-when').value : nowLocal();
   if (later && !when) { alert('약속 시간을 넣어 주세요.'); return; }
+  if (!later && openType==='interview' && !ROOM_CALL_URL && CLASSES.some(x=>x.type==='interview' && isOpen(x)) &&
+    !confirm('지금 다른 3대1 면접이 열려 있어요. 3대1은 모두 같은 미트 방을 써서 두 면접이 섞여요.\n그래도 열까요?')) return;
   const c = { id:'c'+Date.now(), type:openType, studentId, teacherIds, datetime:when, minutes: openType==='interview'?50:60, mode:'online', place:'', docsLink:'', callRoom:newCallRoom(), feedback:'', attendance:'' };
   if (!later) c.status = 'open';
-  try { await saveClassToFirestore(c); } catch(e) { console.error(e); alert('열지 못했어요. 인터넷을 확인해 주세요.'); return; }
+  opening = true; const go = document.getElementById('o-go'); go.disabled = true;
+  try { await saveClassToFirestore(c); }
+  catch(e) { console.error(e); alert('열지 못했어요. 인터넷을 확인해 주세요.'); go.disabled = false; return; }
+  finally { opening = false; }
   CLASSES.push(c);
+  const box = document.getElementById('open-box'); if (box) box.remove();
   renderPage(currentViewRole);
   const st = getStudent(studentId);
   showGuide(later
@@ -1037,6 +1082,13 @@ function guideFor(id) {
   const c = CLASSES.find(x=>x.id===id); if (!c) return;
   showGuide(`[머스트] ${getStudent(c.studentId).name} 학생, 지금 온라인 수업을 열었어요. 룸에서 '들어가기'를 눌러 주세요.\n${location.origin}/#next`);
 }
+// 선생님이 자기 약속이나 잘못 연 수업을 거두기
+async function dropClass(id) {
+  const c = CLASSES.find(x=>x.id===id); if (!c || !confirm(`${getStudent(c.studentId).name} 학생 ${typeName(c)}을 취소할까요?`)) return;
+  const { doc, updateDoc } = window._firestoreOps;
+  try { await updateDoc(doc(window._db, 'classes', id), { status:'cancelled' }); } catch(e) { console.error(e); alert('취소하지 못했어요. 인터넷을 확인해 주세요.'); return; }
+  c.status = 'cancelled'; renderPage(currentViewRole);
+}
 let closingId = null;
 function endClass(id) { closingId = id; openFeedback(id); }
 // 학생·선생님 화면은 20초마다 수업만 다시 읽어, 선생님이 연 수업이 바로 보이게 함
@@ -1045,9 +1097,9 @@ async function refreshClasses() {
   if ([...document.querySelectorAll('.modal-overlay')].some(m=>m.style.display==='flex')) return;
   const a = document.activeElement; if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
   try {
-    const { collection, getDocs, orderBy, query } = window._firestoreOps;
-    const snap = await getDocs(query(collection(window._db, 'classes'), orderBy('datetime', 'asc')));
-    const next = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    const cut = new Date(Date.now() - 2*24*3600*1000), from = ymd(cut);
+    const fresh = await readClasses(from);
+    const next = MY_STUDENT_ID ? fresh : [...CLASSES.filter(c=>c.datetime < from), ...fresh];
     if (JSON.stringify(next) !== JSON.stringify(CLASSES)) { CLASSES = next; const t = curTab; renderPage(currentViewRole); if (currentViewRole==='admin' && t) adminTab(t); }
   } catch(e) { console.error(e); }
 }
@@ -1062,7 +1114,7 @@ function openRow(c, forStudent) {
     <div class="meta">${forStudent ? typeName(c) : teacherNames(c)+' 선생님'} · ${usesRoomCall(c)?'룸 화상':'구글 미트'}</div>
     ${meetLimited(c)?`<div class="limit">미트는 열고 60분 뒤 끝나요</div>`:''}
     <div class="next-act" style="align-items:stretch;margin-top:14px">${bigEnter(c, forStudent)}</div>
-    ${forStudent?'':`<div class="live-acts"><button type="button" class="btn-ghost" onclick="guideFor('${c.id}')">학생에게 보낼 글</button><button type="button" class="btn btn-outline btn-sm" onclick="endClass('${c.id}')">수업 끝내기</button></div>`}
+    ${forStudent?'':`<div class="live-acts"><button type="button" class="btn-ghost" onclick="guideFor('${c.id}')">학생에게 보낼 글</button><button type="button" class="btn btn-outline btn-sm" onclick="endClass('${c.id}')">수업 끝내기</button></div><button type="button" class="btn-ghost" onclick="dropClass('${c.id}')">잘못 열었어요</button>`}
   </div>`;
 }
 function pastRows(list, forStudent) {
@@ -1083,7 +1135,7 @@ function renderStudent() {
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
   const live = mine.filter(c=>isOpen(c) || (!c.status && canEnterNow(c)));
   const plan = mine.filter(c=>isScheduled(c) && !live.includes(c)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
+  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || isLeftOpen(c) || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
   return `<div class="page-title">${esc(student.name)} 학생</div>
   <div class="page-sub">담임 ${esc(teacher.name||'-')} 선생님</div>
   ${noticeLine()}
@@ -1103,7 +1155,7 @@ function renderTeacher() {
   myLiveClasses = () => mine; setTimeout(checkMeetTime, 0);
   const live = mine.filter(c=>isOpen(c) || (!c.status && canEnterNow(c)));
   const plan = mine.filter(c=>isScheduled(c) && !live.includes(c)).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
-  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
+  const past = mine.filter(c=>!live.includes(c) && (c.status==='done' || isLeftOpen(c) || (!c.status && isPast(c.datetime)))).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime));
   const noFb = past.filter(c=>!c.feedback);
   let h = `<div class="page-title">${esc(teacher.name)} 선생님</div>
   <div class="page-sub">${live.length?`열린 수업 ${live.length}`:'열린 수업 없음'}${noFb.length?` · 피드백 쓸 것 ${noFb.length}`:''}</div>`;
@@ -1111,7 +1163,7 @@ function renderTeacher() {
   h += noticeLine();
   h += live.map(c=>openRow(c,false)).join('');
   h += openPanel(false);
-  if (plan.length) h += `<div class="card"><div class="card-title">약속된 수업</div>${plan.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)}</b><small>${teacherNames(c)}</small></div></div>`).join('')}</div>`;
+  if (plan.length) h += `<div class="card"><div class="card-title">약속된 수업</div>${plan.map(c=>`<div class="li"><div class="d">${md(c)} ${hm(c)}</div><div class="n"><b>${esc(getStudent(c.studentId).name)} · ${typeName(c)}</b><small>${teacherNames(c)}</small></div><div class="a"><button type="button" class="btn-ghost" onclick="dropClass('${c.id}')">취소</button></div></div>`).join('')}</div>`;
   if (past.length) h += `<div class="card"><div class="card-title">지난 수업${noFb.length?` · 피드백 쓸 것 ${noFb.length}`:''}</div>${pastRows(past.slice(0,10), false)}</div>`;
   h += timeGuideCard(mine);
   return h;
@@ -1122,7 +1174,7 @@ function renderTeacher() {
 // ══════════════════════════════════════════
 function adminChecks() {
   const noLink = TEACHERS.filter(t=>!t.meetLink);
-  const late = activeClasses(CLASSES).filter(c=>c.status!=='open' && !c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
+  const late = activeClasses(CLASSES).filter(c=>!isOpen(c) && !c.feedback && (new Date() - new Date(c.datetime)) > 3*24*3600*1000);
   const items = [];
   if (noLink.length) items.push(`<div><span class="dot"></span>미트 링크 없는 선생님 <b>${noLink.length}</b>명 · ${noLink.map(t=>esc(t.name)).join(', ')}</div>`);
   if (late.length) items.push(`<div><span class="dot"></span>피드백이 3일 넘게 없는 수업 <b>${late.length}</b>건 · ${late.slice(0,4).map(c=>esc(getStudent(c.studentId).name)+'('+teacherNames(c)+')').join(', ')}${late.length>4?' 외':''}</div>`);
@@ -1196,7 +1248,7 @@ function renderAdminStudents() {
       <td>${s.essayDoc?`<a href="${esc(s.essayDoc)}" target="_blank" class="badge badge-blue">열기</a>`:'<span class="badge badge-gray">없음</span>'}</td>
       <td><span class="badge badge-blue">${total}회</span></td>
       <td><span class="badge badge-teal">${interviews}회</span></td>
-      <td><button class="btn btn-outline btn-sm" onclick="openStudentModal('${s.id}')">수정</button></td>
+      <td><button class="btn btn-outline btn-sm" onclick="openStudentModal('${s.id}')">수정</button> <button class="btn-text-red" onclick="deleteStudent('${s.id}')">삭제</button></td>
     </tr>`;
   });
   h += `</tbody></table></div>`;
@@ -1255,9 +1307,9 @@ function openTeacherModal(teacherId) {
   document.getElementById('modal-teacher').style.display = 'flex';
 }
 
-function saveTeacher() {
+async function saveTeacher() {
   const name = document.getElementById('tm-name').value.trim();
-  const email = document.getElementById('tm-email').value.trim();
+  const email = document.getElementById('tm-email').value.trim().toLowerCase();
   const meetLink = document.getElementById('tm-meet').value.trim();
   const statusEl = document.getElementById('tm-status');
 
@@ -1276,9 +1328,12 @@ function saveTeacher() {
     return;
   }
 
+  const failed = e => { console.error(e); statusEl.style.display='block'; statusEl.style.background='var(--red-light)'; statusEl.style.color='var(--red)'; statusEl.textContent='저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; };
   if (editingTeacherId) {
     const t = TEACHERS.find(x=>x.id===editingTeacherId);
-    if (t) { t.name=name; t.email=email; t.meetLink=meetLink; }
+    if (!t) return;
+    const next = {...t, name, email, meetLink};
+    try { await saveTeacherToFirestore(next, () => Object.assign(t, next)); } catch(e) { failed(e); return; }
     statusEl.style.display = 'block';
     statusEl.style.background = 'var(--green-light)';
     statusEl.style.color = 'var(--green)';
@@ -1293,8 +1348,7 @@ function saveTeacher() {
       return;
     }
     const teacherData = {id:'t'+Date.now(), name, email, meetLink};
-    TEACHERS.push(teacherData);
-    saveTeacherToFirestore(teacherData).catch(console.error);
+    try { await saveTeacherToFirestore(teacherData, () => TEACHERS.push(teacherData)); } catch(e) { failed(e); return; }
     statusEl.style.display = 'block';
     statusEl.style.background = 'var(--green-light)';
     statusEl.style.color = 'var(--green)';
@@ -1316,6 +1370,14 @@ async function deleteClass(classId) {
   setTimeout(()=>adminTab('schedule'),0);
 }
 
+async function deleteStudent(id) {
+  const s = STUDENTS.find(x=>x.id===id);
+  if (!s || !confirm(`${s.name} 학생을 지울까요?\n이 학생은 더 이상 룸에 들어올 수 없어요. 지난 수업 기록은 남지만 이름은 안 보여요.`)) return;
+  const { doc, deleteDoc } = window._firestoreOps;
+  try { await deleteDoc(doc(window._db, 'students', id)); STUDENTS = STUDENTS.filter(x=>x.id!==id); await syncMembers(); }
+  catch(e) { console.error(e); alert('지우는 중 오류가 났어요. 인터넷을 확인하고 새로고침해 주세요.'); return; }
+  renderPage('admin'); setTimeout(()=>adminTab('students'),0);
+}
 function deleteTeacher(teacherId) {
   const t = TEACHERS.find(x=>x.id===teacherId);
   if (!t) return;
@@ -1577,7 +1639,7 @@ function openStudentModal(studentId) {
 
 function saveStudent() {
   const name=document.getElementById('s-name').value.trim();
-  const email=document.getElementById('s-email').value.trim();
+  const email=document.getElementById('s-email').value.trim().toLowerCase();
   const school=document.getElementById('s-school').value.trim();
   const teacherId=document.getElementById('s-teacher').value;
   const essayDoc=document.getElementById('s-essay').value.trim();
@@ -1613,14 +1675,17 @@ function openFeedback(classId) {
   document.getElementById('modal-feedback').style.display='flex';
 }
 
-function saveFeedback() {
+async function saveFeedback() {
   const c = CLASSES.find(x=>x.id===feedbackClassId);
   if (c) {
-    c.feedback=document.getElementById('f-feedback').value;
-    c.attendance=document.getElementById('f-attend').value;
-    const extra = {};
-    if (closingId===c.id || c.status==='open') { c.status='done'; extra.status='done'; }
-    saveFeedbackToFirestore(c.id, c.feedback, c.attendance, extra).catch(console.error);
+    const feedback=document.getElementById('f-feedback').value, attendance=document.getElementById('f-attend').value;
+    const extra = closingId===c.id || c.status==='open' ? { status:'done' } : {};
+    const btn = document.querySelector('#modal-feedback .btn-primary'); btn.disabled = true;
+    try { await saveFeedbackToFirestore(c.id, feedback, attendance, extra); }
+    catch(e) { console.error(e); alert('저장하지 못했어요. 적은 글은 그대로 있으니 인터넷을 확인하고 다시 눌러 주세요.'); return; }
+    finally { btn.disabled = false; }
+    const now = CLASSES.find(x=>x.id===c.id) || c;
+    Object.assign(now, { feedback, attendance }, extra);
   }
   closingId = null;
   closeModal('modal-feedback');
@@ -1640,6 +1705,7 @@ function addNotice() {
 
 function renderPage(role) {
   const body=document.getElementById('app-body');
+  const back=keepOpenBox();
   if (role==='student') body.innerHTML=renderStudent();
   else if (role==='teacher') body.innerHTML=renderTeacher();
   else if (role==='admin') { body.innerHTML=renderAdmin(); adminTab('schedule'); }
@@ -1652,40 +1718,45 @@ function renderPage(role) {
       <button class="btn btn-outline" onclick="logout()">로그아웃</button>
     </div>`;
   }
+  back();
 }
 
 
 // ══════════════════════════════════════════
 //  Firestore 데이터 로드
 // ══════════════════════════════════════════
+let MY_STUDENT_ID = null;   // 학생이면 자기 번호. 학생은 자기 자료만 받는다
+let LOADED = false;         // 목록을 모두 읽었을 때만 접근 명단을 맞춘다
+async function readClasses(from) {
+  const { collection, getDocs, orderBy, query, where } = window._firestoreOps;
+  const col = collection(window._db, 'classes');
+  const q = MY_STUDENT_ID ? query(col, where('studentId', '==', MY_STUDENT_ID))
+    : from ? query(col, where('datetime', '>=', from), orderBy('datetime', 'asc')) : query(col, orderBy('datetime', 'asc'));
+  const list = (await getDocs(q)).docs.map(d => ({id: d.id, ...d.data()}));
+  return list.sort((a,b)=>String(a.datetime).localeCompare(String(b.datetime)));
+}
 async function loadAllData() {
-  const { collection, getDocs, orderBy, query } = window._firestoreOps;
-  const db = window._db;
+  const { collection, doc, getDoc, getDocs } = window._firestoreOps;
+  const db = window._db, low = x => ({...x, email:String(x.email||'').trim().toLowerCase()});
+  const all = async n => (await getDocs(collection(db, n))).docs.map(d => ({id: d.id, ...d.data()}));
+  LOADED = false; MY_STUDENT_ID = null; TEACHERS = []; STUDENTS = []; CLASSES = []; NOTICES = [];
+  const mine = await getDoc(doc(db, 'members', currentUser.email));
+  // 관리자 목록: 등록 안 된 계정은 규칙이 막으므로 그때만 '권한 없음'으로 본다
   try {
-    // 선생님
-    const tSnap = await getDocs(collection(db, 'teachers'));
-    if (!tSnap.empty) {
-      TEACHERS = tSnap.docs.map(d => ({id: d.id, ...d.data()}));
-    }
-    // 학생
-    const sSnap = await getDocs(collection(db, 'students'));
-    STUDENTS = sSnap.docs.map(d => ({id: d.id, ...d.data()}));
-    // 수업
-    const cSnap = await getDocs(query(collection(db, 'classes'), orderBy('datetime', 'asc')));
-    CLASSES = cSnap.docs.map(d => ({id: d.id, ...d.data()}));
-    // 공지
-    const nSnap = await getDocs(collection(db, 'notices'));
-    NOTICES = nSnap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>b.date.localeCompare(a.date));
-    // 관리자 목록
-    const aSnap = await getDocs(collection(db, 'admins'));
-    if (!aSnap.empty) {
-      const emails = aSnap.docs.map(d => d.id);
-      if (!emails.includes(SUPER_ADMIN)) emails.unshift(SUPER_ADMIN);
-      ADMINS = emails;
-    }
-  } catch(e) {
-    console.error('데이터 로드 오류:', e);
-  }
+    const emails = (await getDocs(collection(db, 'admins'))).docs.map(d => d.id.toLowerCase());
+    ADMINS = [...new Set([SUPER_ADMIN, ...emails])];
+  } catch(e) { if (e.code === 'permission-denied') return; throw e; }
+  const admin = ADMINS.includes(currentUser.email), m = mine.exists() ? mine.data() : null;
+  if (!admin && !m) return;
+  TEACHERS = (await all('teachers')).map(low);
+  if (!admin && m.role === 'student') {
+    MY_STUDENT_ID = m.refId;
+    const s = await getDoc(doc(db, 'students', m.refId));
+    STUDENTS = s.exists() ? [low({id: s.id, ...s.data()})] : [];
+  } else STUDENTS = (await all('students')).map(low);
+  CLASSES = await readClasses();
+  NOTICES = (await all('notices')).sort((a,b)=>b.date.localeCompare(a.date));
+  LOADED = true;
 }
 
 // ══════════════════════════════════════════
@@ -1694,7 +1765,7 @@ async function loadAllData() {
 //  관리자가 로그인할 때와 선생님·학생을 저장·삭제할 때 자동으로 맞춘다
 // ══════════════════════════════════════════
 async function syncMembers() {
-  if (getRole() !== 'admin') return;
+  if (getRole() !== 'admin' || !LOADED) return;
   const { collection, doc, getDocs, setDoc, deleteDoc } = window._firestoreOps;
   const db = window._db;
   const want = {};
@@ -1723,9 +1794,10 @@ async function saveStudentToFirestore(studentData) {
   syncMembers().catch(console.error);
 }
 
-async function saveTeacherToFirestore(teacherData) {
+async function saveTeacherToFirestore(teacherData, done) {
   const { doc, setDoc } = window._firestoreOps;
   await setDoc(doc(window._db, 'teachers', teacherData.id), teacherData);
+  if (done) done(); // 접근 명단은 바뀐 목록으로 맞춘다
   syncMembers().catch(console.error);
 }
 
