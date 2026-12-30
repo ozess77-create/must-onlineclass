@@ -12,7 +12,7 @@ await enter(t,l.t,'정예시');await S(900);ok('선생님에게 알림',/외부�
 await t.click('#alert button:not(.deny)');ok('셋 연결',(await Promise.all([t,s,g].map(p=>up(p,2)))).every(Boolean));
 await g.reload();await g.waitForFunction(()=>!document.getElementById('join').disabled);await g.click('#join');ok('들어온 면접관은 새로고침해도 바로',await up(g,2));
 const g2=await b.mk();await enter(g2,l.g,'모르는분');await t.waitForSelector('#alert .deny:visible');await t.click('#alert .deny');await S(600);ok('거절',/들어갈 수 없/.test(await g2.textContent('#readyErr')));await g2.close();
-await t.click('.q button');await S(500);ok('질문 전달',await s.isVisible('#qShow'));
+await t.click('.q');await S(500);ok('질문 전달',await s.isVisible('#qShow'));
 const t2=await b.mk();await enter(t2,l.t,'한샘플');ok('넷 연결',(await Promise.all([t,s,g,t2].map(p=>up(p,3,30000)))).every(Boolean));
 const x=await b.mk();await enter(x,l.t,'다섯째');await S(900);ok('다섯째 거절',/자리가 모두/.test(await x.textContent('#readyErr')));await x.close();
 await S(2500);console.log('화질',await t.evaluate(()=>[...__call.peers.values()].map(p=>p.info.name+__call.size(p))));

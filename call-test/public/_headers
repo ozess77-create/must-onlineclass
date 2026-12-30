@@ -5,3 +5,6 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(self), microphone=(self), display-capture=(self)
   Cache-Control: no-cache
+/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

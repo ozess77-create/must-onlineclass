@@ -1,5 +1,5 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
-const O='http://localhost:8787';const S=ms=>new Promise(r=>setTimeout(r,ms));
+const O=process.env.ROOM||'http://localhost:8787';const S=ms=>new Promise(r=>setTimeout(r,ms));
 let fail=0;const ok=(n,c,x='')=>{console.log(c?'ok  ':'FAIL',n,typeof x==='string'?x:JSON.stringify(x));if(!c)fail++;};
 exports.O=O;exports.S=S;exports.ok=ok;exports.fails=()=>fail;
 exports.phone={viewport:{width:390,height:780},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile'};

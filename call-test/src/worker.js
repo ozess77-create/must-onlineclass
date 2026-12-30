@@ -173,7 +173,8 @@ export class Room extends DurableObject {
   get max() { return this.k === 'meeting' ? 8 : 4; }
   /* 학생이 아직 없으면 마지막 한 자리는 학생 것으로 비워 둔다. 면접관이 먼저 다 차서 학생이 못 들어오는 일을 막는다. */
   full(w) { const ok = Object.values(this.seats).filter(s => s.ok); return ok.length >= this.max - (this.k !== 'meeting' && w !== 's' && !ok.some(s => s.w === 's') ? 1 : 0); }
-  begin() { if (!this.start && this.count() > 1) this.start = Date.now(); }
+  /* 시계는 학생과 선생님이 함께 있을 때부터 흐른다. 회의는 두 명이 모이면 흐른다. */
+  begin() { const ok = Object.values(this.seats).filter(s => s.ok), has = w => ok.some(s => s.w === w); if (!this.start && (this.k === 'meeting' ? ok.length > 1 : has('s') && has('t'))) this.start = Date.now(); }
 
   async hello(ws, at, m) {
     const { pass } = at, key = String(m.key || ''); this.k = pass.k;
